@@ -1,0 +1,125 @@
+// Fiche vin : champs réutilisables (création, modification, vin dégusté hors cave).
+import { h, busy } from './dom.js';
+import { field, topbar, footer, chipGroup } from './widgets.js';
+import { WINE_TYPES, canonicalGrape } from '../wine.js';
+import { typeLabel } from '../query.js';
+
+/** Champ cépages : pastilles indépendantes + liste partagée qui s'enrichit (orthographe unifiée). */
+export function grapesField({ selected, known }) {
+  const state = { selected: selected.slice(), known: known.slice(), message: '' };
+  const fold = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+  // Les éléments de saisie sont créés une seule fois : on ne réinsère jamais le champ, pour ne pas perdre le focus.
+  const input = h('input', { type: 'text', id: 'grape-input', autocomplete: 'off', placeholder: 'Chercher ou créer un cépage' });
+  const chosenBox = h('div', { class: 'chips' });
+  const suggestBox = h('div', { class: 'chips' });
+  const message = h('span', { class: 'field-hint ok', role: 'status' });
+
+  function add(raw) {
+    const clean = raw.trim();
+    if (!clean) return;
+    const existed = state.known.some((k) => fold(k) === fold(clean));
+    const name = canonicalGrape(clean, state.known);
+    if (!existed) state.known = [...state.known, name].sort((a, b) => a.localeCompare(b, 'fr'));
+    if (state.selected.some((s) => fold(s) === fold(name))) { state.message = ''; }
+    else {
+      state.selected = [...state.selected, name];
+      state.message = name !== clean && existed ? `Orthographe unifiée : « ${clean} » devient « ${name} »` : '';
+    }
+    input.value = '';
+    render();
+  }
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(input.value); } });
+  input.addEventListener('input', render);
+
+  function render() {
+    const q = fold(input.value);
+    const chosen = new Set(state.selected.map(fold));
+    const suggestions = state.known.filter((g) => !chosen.has(fold(g)) && (!q || fold(g).includes(q))).slice(0, 8);
+    const exact = state.known.some((g) => fold(g) === q);
+    chosenBox.replaceChildren(...state.selected.map((g) =>
+      h('button', { class: 'chip on', type: 'button', 'aria-label': `Retirer ${g}`, onClick: () => { state.selected = state.selected.filter((s) => s !== g); render(); } }, `${g} ✕`)));
+    suggestBox.replaceChildren(
+      ...suggestions.map((g) => h('button', { class: 'chip', type: 'button', onClick: () => add(g) }, g)),
+      q && !exact ? h('button', { class: 'chip create', type: 'button', onClick: () => add(input.value) }, `Créer « ${input.value.trim()} »`) : null);
+    message.textContent = state.message;
+  }
+
+  const root = h('div', { class: 'field' },
+    h('span', { class: 'field-label' }, 'Cépages'),
+    chosenBox,
+    h('div', { class: 'row-inline' }, input, h('button', { class: 'btn small', type: 'button', onClick: () => add(input.value) }, 'Ajouter')),
+    suggestBox, message,
+    h('span', { class: 'field-hint' }, 'La liste s’enrichit à chaque nouveau cépage, pour garder la même orthographe.'));
+  render();
+  return {
+    element: root,
+    /** Valide le cépage tapé mais pas encore ajouté, puis renvoie la liste. */
+    commit() { if (input.value.trim()) add(input.value); return state.selected.slice(); },
+  };
+}
+
+
+const EMPTY = { name: '', type: 'rouge', country: 'France', region: '', appellation: '', producer: { name: '', address: '' }, vintage: null, grapes: [], drinkFrom: null, drinkTo: null };
+
+/** Tous les champs d'une fiche. read() renvoie les valeurs saisies ; lève rien : la validation est faite par wine.js. */
+export function wineFields({ wine, known, regions = [] }) {
+  const w = { ...EMPTY, ...(wine || {}), producer: { ...EMPTY.producer, ...(wine?.producer || {}) } };
+  const text = (id, value, extra = {}) => h('input', { type: 'text', id, value: value ?? '', autocomplete: 'off', ...extra });
+  const name = text('f-name', w.name, { required: true });
+  const country = text('f-country', w.country);
+  const region = text('f-region', w.region, { list: 'f-regions' });
+  const appellation = text('f-app', w.appellation);
+  const producer = text('f-prod', w.producer.name);
+  const address = text('f-addr', w.producer.address);
+  const num = (id, v) => h('input', { type: 'number', id, inputmode: 'numeric', step: 1, value: v ?? '' });
+  const vintage = num('f-vintage', w.vintage);
+  const noVintage = h('input', { type: 'checkbox', id: 'f-novintage', checked: w.vintage === null && !!wine?.id });
+  const from = num('f-from', w.drinkFrom);
+  const to = num('f-to', w.drinkTo);
+  const types = chipGroup({ options: WINE_TYPES.map((t) => ({ value: t, label: typeLabel(t) })), value: w.type, label: 'Type de vin' });
+  const grapes = grapesField({ selected: w.grapes, known });
+  const syncVintage = () => { vintage.disabled = noVintage.checked; if (noVintage.checked) vintage.value = ''; };
+  noVintage.addEventListener('change', syncVintage);
+  syncVintage();
+  const asNumber = (el) => (el.value.trim() === '' ? null : Number(el.value));
+
+  const element = h('div', { class: 'stack' },
+    field('Nom du vin', name),
+    h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Type'), types.element),
+    field('Appellation', appellation),
+    h('div', { class: 'field' }, field('Région', region),
+      h('datalist', { id: 'f-regions' }, regions.map((r) => h('option', { value: r })))),
+    field('Pays', country), field('Producteur', producer), field('Adresse du producteur', address),
+    h('div', { class: 'field' }, field('Millésime', vintage), h('label', { class: 'check' }, noVintage, h('span', {}, 'Sans millésime'))),
+    grapes.element,
+    h('fieldset', { class: 'field' }, h('legend', { class: 'field-label' }, 'Période de dégustation (années)'),
+      h('div', { class: 'row-inline' }, field('De', from), field('À', to)),
+      h('span', { class: 'field-hint' }, 'Facultative. Les deux années sont incluses.')));
+
+  return {
+    element,
+    read: () => ({
+      name: name.value, type: types.get(), country: country.value, region: region.value, appellation: appellation.value,
+      producer: { name: producer.value, address: address.value },
+      vintage: noVintage.checked ? null : asNumber(vintage), grapes: grapes.commit(),
+      drinkFrom: asNumber(from), drinkTo: asNumber(to),
+    }),
+  };
+}
+
+export const errorList = (err) => err.message.split(/(?<=\.)\s+/).filter(Boolean).map((m) => h('li', {}, m));
+
+/** Écran fiche vin (création ou modification). */
+export function wineFormScreen({ wine, known, regions, title, onSave, onCancel, saveLabel = 'Enregistrer' }) {
+  const fields = wineFields({ wine, known, regions });
+  const errors = h('ul', { class: 'error', role: 'alert' });
+  const submit = h('button', { class: 'btn primary', type: 'submit' }, saveLabel);
+  const form = h('form', { class: 'stack', onSubmit: async (e) => {
+    e.preventDefault();
+    errors.replaceChildren();
+    await busy(submit, 'Enregistrement…', async () => {
+      try { await onSave(fields.read()); } catch (err) { errors.replaceChildren(...errorList(err)); }
+    });
+  } }, fields.element, errors, submit);
+  return h('main', { class: 'screen' }, topbar(title || (wine?.id ? 'Modifier la fiche' : 'Nouvelle fiche'), { onBack: onCancel }), form, footer());
+}

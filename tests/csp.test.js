@@ -44,3 +44,11 @@ test('aucune URL externe dans le code de l\'appli', () => {
     assert.equal(hit, null, `URL externe dans ${f} : ${hit && hit[0]}`);
   }
 });
+
+test('le code n\'écrit aucun style en ligne ni innerHTML (CSP du cahier)', () => {
+  for (const f of walk('js')) {
+    const text = read(f);
+    assert.doesNotMatch(text, /\.style\b|setAttribute\(\s*['"]style['"]|\bstyle\s*:/, `style en ligne dans ${f}`);
+    assert.doesNotMatch(text, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function/, `HTML dynamique dans ${f}`);
+  }
+});

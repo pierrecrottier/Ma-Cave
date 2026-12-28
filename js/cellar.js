@@ -159,3 +159,26 @@ export function cancelMovement(data, movementId, now = Date.now()) {
   }
   return touch({ ...data, movements: data.movements.map((x) => (x.id === movementId ? { ...x, cancelled: true } : x)) }, now);
 }
+
+// ---------- casiers ----------
+
+const sameCasier = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+
+/** Casiers déjà utilisés dans une cave (pour proposer une liste à la saisie). */
+export function casiersOfCave(data, caveId) {
+  const set = new Set(data.placements.filter((p) => p.caveId === caveId).map((p) => p.casier));
+  return [...set].sort((a, b) => a.localeCompare(b, 'fr', { numeric: true }));
+}
+
+/** Ce qui se trouve actuellement dans un casier : [{ wine, qty }]. */
+export function casierContents(data, caveId, casier) {
+  const byWine = new Map();
+  for (const p of data.placements) {
+    if (p.caveId !== caveId || !sameCasier(p.casier, casier)) continue;
+    const qty = placementStock(data, p.id);
+    if (qty <= 0) continue;
+    const lot = data.lots.find((l) => l.id === p.lotId);
+    byWine.set(lot.wineId, (byWine.get(lot.wineId) ?? 0) + qty);
+  }
+  return [...byWine.entries()].map(([id, qty]) => ({ wine: data.wines.find((w) => w.id === id), qty }));
+}

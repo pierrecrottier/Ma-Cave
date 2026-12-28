@@ -1,4 +1,4 @@
-// Petit constructeur d'éléments. Tout le texte passe par des nœuds texte : jamais d'innerHTML.
+// Petit constructeur d'éléments. Tout le texte passe par des nœuds texte : jamais de HTML construit à la main.
 export function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
   for (const [key, value] of Object.entries(attrs || {})) {

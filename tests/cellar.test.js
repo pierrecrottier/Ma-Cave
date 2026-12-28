@@ -183,3 +183,13 @@ test('wineLocations ignore les rangements vides ; isOffCellar ; lotsOfWine ; mov
   assert.equal(lotsOfWine(d2, w.id).length, 1);
   assert.equal(movementsOfWine(d2, w.id).length, 1);
 });
+
+test('casiersOfCave et casierContents : casiers connus d\'une cave et ce qu\'ils contiennent', async () => {
+  const { fixture } = await import('./fixture.js');
+  const { casiersOfCave, casierContents } = await import('../js/cellar.js');
+  const { d, c1, c2, wines } = fixture();
+  assert.deepEqual(casiersOfCave(d, c1), ['A1', 'C1', 'C2']);
+  assert.deepEqual(casiersOfCave(d, c2), ['Casier B2']);
+  assert.deepEqual(casierContents(d, c1, 'c1').map((x) => [x.wine.id, x.qty]), [[wines.pau.id, 3]], 'insensible à la casse');
+  assert.deepEqual(casierContents(d, c1, 'inconnu'), []);
+});

@@ -1,0 +1,170 @@
+// Éléments d'interface partagés par tous les écrans.
+import { h } from './dom.js';
+import { icon } from './icons.js';
+import { STATUS_LABELS } from '../tasting.js';
+import { typeLabel } from '../query.js';
+import { formatRating } from '../util.js';
+import { VERSION } from '../version.js';
+
+export const footer = () => h('p', { class: 'version' }, `Ma cave · version ${VERSION}`);
+
+export function field(label, input, hint) {
+  return h('label', { class: 'field' },
+    h('span', { class: 'field-label' }, label),
+    input,
+    hint ? h('span', { class: 'field-hint' }, hint) : null);
+}
+
+export function topbar(title, { onBack, right } = {}) {
+  return h('header', { class: 'topbar' },
+    onBack
+      ? h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Retour', onClick: onBack }, icon('back'))
+      : h('span', { class: 'topbar-spacer' }),
+    h('h1', {}, title),
+    right || h('span', { class: 'topbar-spacer' }));
+}
+
+export const section = (title, ...children) => h('section', { class: 'block' }, title ? h('h2', { class: 'block-title' }, title) : null, ...children);
+
+export function pill(status) {
+  if (!status || status === 'inconnu') return null;
+  return h('span', { class: `pill ${status}` }, STATUS_LABELS[status]);
+}
+
+/** Groupe de pastilles à choix unique (single) ou multiple. Renvoie { element, get(), set(v) }. */
+export function chipGroup({ options, value, multi = false, onChange = () => {}, label }) {
+  let current = multi ? new Set(value ?? []) : value;
+  const box = h('div', { class: 'chips', role: 'group', 'aria-label': label });
+  const draw = () => box.replaceChildren(...options.map((o) => {
+    const on = multi ? current.has(o.value) : current === o.value;
+    return h('button', {
+      class: `chip${on ? ' on' : ''}`, type: 'button', 'aria-pressed': String(on),
+      onClick: () => {
+        if (multi) { if (current.has(o.value)) current.delete(o.value); else current.add(o.value); } else current = o.value;
+        draw();
+        onChange(multi ? [...current] : current);
+      },
+    }, o.label);
+  }));
+  draw();
+  return { element: box, get: () => (multi ? [...current] : current), set(v) { current = multi ? new Set(v) : v; draw(); } };
+}
+
+/** Quantité avec boutons − et +. */
+export function stepper({ value, min = 1, max = 999, label, onChange = () => {} }) {
+  let n = value;
+  const out = h('output', { class: 'stepper-value', 'aria-live': 'polite' });
+  const minus = h('button', { class: 'icon-btn round', type: 'button', 'aria-label': `Diminuer ${label}`, onClick: () => set(n - 1) }, '−');
+  const plus = h('button', { class: 'icon-btn round', type: 'button', 'aria-label': `Augmenter ${label}`, onClick: () => set(n + 1) }, '+');
+  function set(v, notify = true) {
+    n = Math.max(min, Math.min(max, v));
+    out.textContent = String(n);
+    minus.disabled = n <= min;
+    plus.disabled = n >= max;
+    if (notify) onChange(n);
+  }
+  set(value, false);
+  return { element: h('div', { class: 'stepper' }, minus, out, plus), get: () => n, setMax(m) { max = m; set(n); } };
+}
+
+// ---------- fenêtres (balayage depuis le bas, sans style en ligne) ----------
+
+/** Feuille modale (<dialog>). `build(close)` renvoie le contenu. Renvoie une promesse résolue à la fermeture. */
+export function openSheet(title, build, { className = '' } = {}) {
+  return new Promise((resolve) => {
+    const dialog = h('dialog', { class: `sheet ${className}`, 'aria-label': title });
+    let result;
+    const close = (value) => { result = value; dialog.close(); };
+    dialog.append(
+      h('div', { class: 'sheet-head' }, h('h2', {}, title),
+        h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Fermer', onClick: () => close(undefined) }, icon('x'))),
+      h('div', { class: 'sheet-body' }, build(close)));
+    dialog.addEventListener('close', () => { dialog.remove(); resolve(result); });
+    dialog.addEventListener('click', (e) => { if (e.target === dialog) close(undefined); });
+    document.body.append(dialog);
+    dialog.showModal();
+  });
+}
+
+export function confirmDialog({ title, message, confirm = 'Confirmer', danger = false }) {
+  return openSheet(title, (close) => h('div', { class: 'stack' },
+    h('p', {}, message),
+    h('div', { class: 'actions row' },
+      h('button', { class: 'btn', type: 'button', onClick: () => close(false) }, 'Annuler'),
+      h('button', { class: `btn ${danger ? 'danger' : 'primary'}`, type: 'button', onClick: () => close(true) }, confirm))),
+  { className: 'compact' }).then((v) => v === true);
+}
+
+export function promptDialog({ title, label, value = '', confirm = 'Enregistrer' }) {
+  return openSheet(title, (close) => {
+    const input = h('input', { type: 'text', value, autocomplete: 'off', 'data-autofocus': true });
+    return h('form', { class: 'stack', onSubmit: (e) => { e.preventDefault(); close(input.value.trim()); } },
+      field(label, input),
+      h('div', { class: 'actions row' },
+        h('button', { class: 'btn', type: 'button', onClick: () => close(null) }, 'Annuler'),
+        h('button', { class: 'btn primary', type: 'submit' }, confirm)));
+  }, { className: 'compact' }).then((v) => (v === undefined ? null : v));
+}
+
+// ---------- lignes de vin ----------
+
+export function wineSub(w) {
+  return [w.appellation || w.region, w.vintage ?? 'sans millésime'].filter(Boolean).join(' · ');
+}
+
+/** Ligne de la liste des vins. `item` vient de buildItems. */
+export function wineRow(item, { onOpen, detail } = {}) {
+  const w = item.wine;
+  const where = item.locations.map((l) => `${l.caveName} · ${l.casier}`);
+  return h('button', { class: `row wine ${w.type.startsWith('rouge') ? 'red' : w.type.startsWith('rosé') ? 'rose' : w.type.includes('moelleux') ? 'sweet' : 'white'}`, type: 'button', onClick: () => onOpen(w.id) },
+    w.photo ? h('img', { class: 'thumb', src: w.photo, alt: '' }) : null,
+    h('span', { class: 'row-main' },
+      h('span', { class: 'row-title' }, w.name),
+      h('span', { class: 'row-sub' }, wineSub(w)),
+      h('span', { class: 'row-sub' }, [typeLabel(w.type), ...(detail ? [detail] : where.slice(0, 1))].join(' · ')),
+      item.status !== 'inconnu' ? pill(item.status) : null),
+    h('span', { class: 'row-side' },
+      item.stock > 0 ? h('strong', {}, `× ${item.stock}`) : h('span', { class: 'tag' }, 'Hors cave'),
+      item.rating != null ? h('span', { class: 'row-sub' }, `★ ${formatRating(item.rating)}`) : null));
+}
+
+export function emptyState(title, text) {
+  return h('div', { class: 'empty' }, h('p', { class: 'empty-title' }, title), text ? h('p', { class: 'muted' }, text) : null);
+}
+
+export const ratingWord = (r) => (r >= 4.5 ? 'exceptionnel' : r >= 4 ? 'très bon' : r >= 3.5 ? 'bon' : r >= 3 ? 'correct' : 'moyen');
+export const ratingText = (r) => `${formatRating(r)} sur 5 · ${ratingWord(r)}`;
+
+/** Barre de proportion (classe pct-N, pas de style en ligne). */
+export function bar(percent) {
+  const p = Math.max(0, Math.min(100, Math.round(percent)));
+  return h('span', { class: 'bar', 'aria-hidden': 'true' }, h('span', { class: `bar-fill pct-${p}` }));
+}
+
+/** Onglets (segmented control). Renvoie un élément ; onChange(valeur). */
+export function tabs(options, value, onChange) {
+  return h('div', { class: 'tabs', role: 'tablist' }, options.map((o) =>
+    h('button', { class: `tab${o.value === value ? ' on' : ''}`, type: 'button', role: 'tab', 'aria-selected': String(o.value === value), onClick: () => onChange(o.value) }, o.label)));
+}
+
+/** Exécute une action en affichant son erreur dans `errBox` (texte simple, rôle alerte). */
+export async function guarded(errBox, fn) {
+  errBox.textContent = '';
+  try { return await fn(); } catch (e) { errBox.textContent = e && e.message ? e.message : 'Une erreur est survenue.'; return undefined; }
+}
+
+/** Note sur 5 par demi-points (curseur accessible). Renvoie { element, get() }. */
+export function ratingInput(initial = 4) {
+  const input = h('input', { type: 'range', min: '0.5', max: '5', step: '0.5', value: String(initial), 'aria-label': 'Note sur 5' });
+  const text = h('output', { class: 'rating-text', 'aria-live': 'polite' });
+  const show = () => { text.textContent = ratingText(Number(input.value)); };
+  input.addEventListener('input', show);
+  show();
+  return { element: h('div', { class: 'rating' }, text, input), get: () => Number(input.value) };
+}
+
+/** Lit un nombre saisi avec une virgule ou un point ; null si vide, NaN si illisible. */
+export function parseDecimal(text) {
+  const t = String(text).trim().replace(',', '.');
+  return t === '' ? null : Number(t);
+}

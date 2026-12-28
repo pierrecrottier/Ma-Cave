@@ -124,3 +124,10 @@ export function queryWines(data, { filters, sort, group = 'region', year } = {})
   const items = buildItems(data, year);
   return groupItems(sortItems(applyFilters(items, filters), sort), group);
 }
+
+export const emptyFilters = () => ({ q: '', types: [], regions: [], grapes: [], vintages: [], caves: [], casiers: [], statuses: [], scope: 'cave' });
+
+/** Nombre de critères actifs (hors texte de recherche) : pour le badge du bouton Filtres. */
+export function activeFilterCount(f) {
+  return ['types', 'regions', 'grapes', 'vintages', 'caves', 'casiers', 'statuses'].filter((k) => f[k].length).length + (f.scope !== 'cave' ? 1 : 0);
+}

@@ -1,5 +1,5 @@
 // Service worker : met le code en cache pour l'ouverture hors connexion. Aucune requête externe.
-const VERSION = '0.1.1';
+const VERSION = '0.2.0';
 const CACHE = `ma-cave-${VERSION}`;
 const FILES = [
   './',
@@ -7,6 +7,7 @@ const FILES = [
   'manifest.webmanifest',
   'css/app.css',
   'css/screens.css',
+  'css/ui.css',
   'js/main.js',
   'js/version.js',
   'js/crypto.js',
@@ -20,6 +21,18 @@ const FILES = [
   'js/query.js',
   'js/ai-export.js',
   'js/util.js',
+  'js/photo.js',
+  'js/ui/cave.js',
+  'js/ui/entry.js',
+  'js/ui/explore.js',
+  'js/ui/fiche.js',
+  'js/ui/home.js',
+  'js/ui/icons.js',
+  'js/ui/movements.js',
+  'js/ui/taste.js',
+  'js/ui/tools.js',
+  'js/ui/widgets.js',
+  'js/ui/wine-form.js',
   'js/csv-import.js',
   'js/stats.js',
   'js/wishes.js',
