@@ -1,0 +1,39 @@
+// Petit constructeur d'éléments. Tout le texte passe par des nœuds texte : jamais d'innerHTML.
+export function h(tag, attrs = {}, ...children) {
+  const el = document.createElement(tag);
+  for (const [key, value] of Object.entries(attrs || {})) {
+    if (value === false || value === null || value === undefined) continue;
+    if (key === 'class') el.className = value;
+    else if (key.startsWith('on') && typeof value === 'function') el.addEventListener(key.slice(2).toLowerCase(), value);
+    else if (key === 'value') el.value = value;
+    else if (key === 'checked' || key === 'disabled' || key === 'selected') { if (value) el[key] = true; }
+    else el.setAttribute(key, value === true ? '' : String(value));
+  }
+  append(el, children);
+  return el;
+}
+
+function append(el, children) {
+  for (const child of children.flat(Infinity)) {
+    if (child === null || child === undefined || child === false) continue;
+    el.append(child instanceof Node ? child : document.createTextNode(String(child)));
+  }
+}
+
+export function mount(root, ...children) {
+  root.replaceChildren();
+  append(root, children);
+}
+
+/** Désactive un bouton pendant une action asynchrone (le calcul du mot de passe prend un moment). */
+export async function busy(button, label, fn) {
+  const old = button.textContent;
+  button.disabled = true;
+  button.textContent = label;
+  try {
+    return await fn();
+  } finally {
+    button.disabled = false;
+    button.textContent = old;
+  }
+}

@@ -1,3 +1,7 @@
-import { VERSION } from './version.js';
+import { startApp } from './ui/app.js';
+import { createIdbStorage, requestPersistence } from './storage-idb.js';
 
-document.getElementById('app').textContent = `Ma cave ${VERSION}`;
+startApp(document.getElementById('app'), {
+  storage: createIdbStorage(),
+  onCreated: () => { requestPersistence(); },
+});
