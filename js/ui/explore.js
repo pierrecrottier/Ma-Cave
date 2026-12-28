@@ -111,7 +111,7 @@ export function profileScreen(ctx) {
   const p = tasteProfile(scopeCategory(ctx.data, category), v.by);
   const rows = p.rows.slice().sort((a, b) => (v.sort === 'count' ? b.count - a.count || b.avg - a.avg : b.avg - a.avg || b.count - a.count));
   const toCave = (label) => { ctx.view.cave.filters = { ...filtersForGroup(v.by, label), category }; ctx.tab('cave'); };
-  return h('main', { class: 'screen' }, topbar('Mon profil de goût', { onBack: ctx.back }),
+  return h('main', { class: 'screen' }, topbar('Mes goûts', { onBack: ctx.back }),
     h('p', { class: 'lead' }, 'Moyenne de vos notes, y compris les vins dégustés hors cave.'),
     tabs(CATEGORY_TABS, category, (c) => { v.category = c; ctx.replace('profile'); }),
     h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Regrouper par'),

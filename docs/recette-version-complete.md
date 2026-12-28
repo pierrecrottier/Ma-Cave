@@ -31,8 +31,8 @@ Pour tester sur la taille d'un téléphone : F12, puis l'icône « appareil mobi
 
 ## Accueil et explorer
 
-- [ ] Accueil : tuiles Mes envies, Mon profil de goût, Stats et carte, Du plat au vin ; fenêtre « Pensez à sauvegarder » après 7 jours de modifications non sauvegardées.
-- [ ] Mes envies, Stats et carte (la carte suit le référentiel ; « Hors de France » en dessous), Mon profil de goût (clic vers Ma cave), Du plat au vin.
+- [ ] Accueil : tuiles Mes envies, Mes goûts, Stats et carte, Du plat au vin ; fenêtre « Pensez à sauvegarder » après 7 jours de modifications non sauvegardées.
+- [ ] Mes envies, Stats et carte (la carte suit le référentiel ; « Hors de France » en dessous), Mes goûts (clic vers Ma cave), Du plat au vin.
 - [ ] Réglages : Mes caves, Référentiel (recherche, correction et retour à l'origine), Importer un fichier CSV, Sauvegarde et restauration, Changer le mot de passe.
 - [ ] Export pour l'IA : le texte ne contient ni prix, ni cave, ni casier, ni adresse, ni lieu d'achat, ni donateur.
 - [ ] Mes caves : ajouter, renommer, supprimer une cave vide.

@@ -7,7 +7,7 @@ import { sinceLabel } from '../util.js';
 const EXPLORE = [
   ['heart', 'Mes envies', 'wishes'],
   ['chart', 'Stats et carte', 'stats'],
-  ['glass', 'Mon profil de goût', 'profile'],
+  ['glass', 'Mes goûts', 'profile'],
   ['fork', 'Du plat au vin', 'dish'],
 ];
 
