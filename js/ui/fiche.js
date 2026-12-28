@@ -110,7 +110,7 @@ export function ficheScreen(ctx, { wineId, tab = 'fiche' }) {
             if (!(await confirmDialog({ title: 'Supprimer cette note ?', message: 'Cette dégustation sera effacée.', confirm: 'Supprimer', danger: true }))) return;
             await guarded(errors, async () => { await ctx.update((d) => deleteTasting(d, t.id, ctx.now())); refresh(); });
           } }, 'Supprimer'))))),
-      h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onClick: () => ctx.go('tasting', { wineId }) }, icon('star'), 'Noter ce vin')));
+      h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onClick: () => ctx.go('tasting', { wineId }) }, icon('star'), spirit ? 'Noter ce spiritueux' : 'Noter ce vin')));
   }
 
   return h('main', { class: 'screen' },

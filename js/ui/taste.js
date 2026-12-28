@@ -1,4 +1,4 @@
-// Noter un vin : choisir (A1), dégustation (A2), hors cave (A3), confirmation (A4/A5), liste des notations (N1).
+// Nouvelle notation : choisir (A1), dégustation (A2), hors cave (A3), confirmation (A4/A5), liste des notations (N1).
 import { h, fill, busy } from './dom.js';
 import { icon } from './icons.js';
 import { topbar, field, chipGroup, guarded, footer, wineRow, wineSub, emptyState, ratingInput, ratingText, section, tabs } from './widgets.js';
@@ -24,15 +24,15 @@ export function tasteScreen(ctx) {
     const inCave = match.filter((i) => i.stock > 0);
     const others = words.length ? match.filter((i) => i.stock <= 0) : [];
     fill(list, 
-      inCave.length ? section('Dans ma cave', h('div', { class: 'list' }, inCave.slice(0, 40).map((i) => wineRow(i, { onOpen: open })))) : h('p', { class: 'muted' }, words.length ? 'Aucun vin de votre cave ne correspond.' : 'Votre cave est vide pour l’instant.'),
+      inCave.length ? section('Dans ma cave', h('div', { class: 'list' }, inCave.slice(0, 40).map((i) => wineRow(i, { onOpen: open })))) : h('p', { class: 'muted' }, words.length ? 'Aucun produit de votre cave ne correspond.' : 'Votre cave est vide pour l’instant.'),
       others.length ? section('Autres fiches (hors cave)', h('div', { class: 'list' }, others.slice(0, 20).map((i) => wineRow(i, { onOpen: open })))) : null);
   }
   q.addEventListener('input', draw);
   draw();
-  return h('main', { class: 'screen' }, topbar('J’ai dégusté un vin', { onBack: ctx.back }),
-    h('p', { class: 'lead' }, 'Quel vin avez-vous dégusté ?'),
+  return h('main', { class: 'screen' }, topbar('Nouvelle notation', { onBack: ctx.back }),
+    h('p', { class: 'lead' }, 'Quel produit avez-vous dégusté ?'),
     h('label', { class: 'searchbox' }, icon('search'), q), list,
-    h('section', { class: 'callout' }, h('strong', {}, 'Un vin qui n’est pas dans ma cave'),
+    h('section', { class: 'callout' }, h('strong', {}, 'Un produit qui n’est pas dans ma cave'),
       h('p', { class: 'muted' }, 'Restaurant, repas chez des amis… La note est gardée sans entrée en cave, le stock ne change pas.'),
       h('button', { class: 'btn', type: 'button', onClick: () => ctx.go('tasting-off') }, 'Dégusté hors cave')),
     footer());
@@ -104,7 +104,7 @@ export function offCellarScreen(ctx) {
         } catch (err) { errors.replaceChildren(...errorList(err)); }
       });
     } },
-    section('Le vin', fields.element),
+    section('Le produit', fields.element),
     section('Ma dégustation', field('Date de la dégustation', date),
       h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Note sur 5'), rating.element), field('Commentaire', comment)),
     errors, submit),
@@ -119,14 +119,14 @@ export function tastedScreen(ctx, { wineId, tastingId, removed }) {
   const locations = wineLocations(ctx.data, wineId);
   const stockLine = removed
     ? `Stock mis à jour : ${plural(stock, 'bouteille')}${locations.length ? ` (${locations.map((l) => `${l.caveName} · ${l.casier}`).join(', ')})` : ''}.`
-    : stock > 0 ? `Le stock n’a pas changé : ${plural(stock, 'bouteille')}.` : 'Ce vin n’est pas dans votre cave : seule votre note est gardée.';
+    : stock > 0 ? `Le stock n’a pas changé : ${plural(stock, 'bouteille')}.` : 'Ce produit n’est pas dans votre cave : seule votre note est gardée.';
   return h('main', { class: 'screen' }, topbar('Dégustation enregistrée'),
     h('div', { class: 'done' }, h('div', { class: 'popup-icon ok' }, icon('check')),
       h('h2', { class: 'fiche-name' }, w.name), h('p', { class: 'muted' }, [wineSub(w), w.type].join(' · ')),
       h('p', { class: 'big-rating' }, ratingText(t.rating)), h('p', { class: 'muted' }, `Dégusté le ${formatDay(t.date)}`),
       h('p', {}, stockLine)),
     h('div', { class: 'actions' },
-      h('button', { class: 'btn primary', type: 'button', onClick: () => ctx.reset('fiche', { wineId, tab: 'notes' }) }, 'Voir la fiche du vin'),
+      h('button', { class: 'btn primary', type: 'button', onClick: () => ctx.reset('fiche', { wineId, tab: 'notes' }) }, 'Voir la fiche'),
       h('button', { class: 'btn link', type: 'button', onClick: () => ctx.tab('home') }, 'Terminer')),
     footer());
 }
@@ -149,5 +149,5 @@ export function notationsScreen(ctx) {
     topbar('Mes notations', { right: h('button', { class: 'btn small primary', type: 'button', onClick: () => ctx.go('taste') }, 'Noter') }),
     tabs([{ value: 'all', label: 'Toutes' }, { value: 'cave', label: 'Dans ma cave' }, { value: 'off', label: 'Hors cave' }], filter.kind, (k) => { filter.kind = k; ctx.replace('notations'); }),
     h('p', { class: 'muted', role: 'status' }, `${plural(shown.length, 'notation')}`),
-    rows.length ? h('div', { class: 'list' }, rows) : emptyState('Aucune notation.', 'Notez un vin après l’avoir dégusté.'));
+    rows.length ? h('div', { class: 'list' }, rows) : emptyState('Aucune notation.', 'Notez un vin ou un spiritueux après l’avoir dégusté.'));
 }

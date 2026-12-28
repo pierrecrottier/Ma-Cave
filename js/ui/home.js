@@ -36,7 +36,7 @@ export function homeScreen(ctx) {
       h('h1', { class: 'hero' }, 'Ma cave'),
       h('button', { class: 'icon-btn round', type: 'button', 'aria-label': 'Verrouiller la cave', onClick: () => ctx.lock() }, icon('lock'))),
     search,
-    h('button', { class: 'tile primary', type: 'button', onClick: () => ctx.go('taste') }, h('span', { class: 'tile-icon' }, icon('star')), h('span', {}, 'Noter un vin'), icon('chevron', 'tile-chevron')),
+    h('button', { class: 'tile primary', type: 'button', onClick: () => ctx.go('taste') }, h('span', { class: 'tile-icon' }, icon('star')), h('span', {}, 'Nouvelle notation'), icon('chevron', 'tile-chevron')),
     h('button', { class: 'tile', type: 'button', onClick: () => ctx.go('addwine') }, h('span', { class: 'tile-icon' }, icon('plus')), h('span', {}, 'Ajouter un vin à ma cave'), icon('chevron', 'tile-chevron')),
     section('Explorer', h('div', { class: 'mini-grid' }, EXPLORE.map(([ic, label, route]) =>
       h('button', { class: 'mini', type: 'button', onClick: () => ctx.go(route) }, icon(ic), h('span', {}, label))))),
