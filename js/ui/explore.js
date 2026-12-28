@@ -1,14 +1,14 @@
 // Explorer : envies (D1), statistiques et carte (D2), profil de goût (D3), référentiel (D4), du plat au vin (D5).
-import { h } from './dom.js';
+import { h, fill } from './dom.js';
 import { icon } from './icons.js';
 import { topbar, field, chipGroup, guarded, footer, section, confirmDialog, tabs, bar, pill, wineRow, emptyState } from './widgets.js';
 import { addWish, deleteWish } from '../wishes.js';
-import { totals, stockBy, stockByCave, regionTiles, winesInRegion, unmappedBottles, tasteProfile } from '../stats.js';
+import { totals, stockBy, stockByCave, regionTiles, foreignTiles, winesInRegion, unmappedBottles, tasteProfile } from '../stats.js';
 import { listRef, correctRef, resetRef } from '../referentiel.js';
 import { suggestForDish } from '../plat.js';
 import { DISHES } from '../data/referentiel.js';
 import { buildItems, emptyFilters, VINTAGE_BUCKETS } from '../query.js';
-import { formatRating } from '../util.js';
+import { formatRating, fold } from '../util.js';
 
 const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
 const dishLabel = (id) => DISHES.find((d) => d.id === id)?.label ?? id;
@@ -55,14 +55,17 @@ export function statsScreen(ctx) {
       h('p', { class: 'field-hint' }, 'Répartition du stock uniquement. Aucune valeur d’achat n’est calculée ni affichée.'));
   } else {
     const tiles = regionTiles(ctx.data);
+    const abroad = foreignTiles(ctx.data);
     const other = unmappedBottles(ctx.data);
     const selected = v.region ? winesInRegion(ctx.data, v.region) : [];
+    const tileButton = (tile, position = '') => h('button', {
+      class: `region${position}${tile.bottles ? ' has' : ''}${v.region === tile.region ? ' on' : ''}`, type: 'button', 'aria-pressed': String(v.region === tile.region),
+      'aria-label': `${tile.region} : ${plural(tile.bottles, 'bouteille')}`, onClick: () => { v.region = v.region === tile.region ? null : tile.region; redraw(); },
+    }, h('span', { class: 'region-name' }, tile.region), h('strong', {}, String(tile.bottles)));
     body = h('div', { class: 'stack' },
-      h('p', { class: 'field-hint' }, 'Carte stylisée de la France : chaque case est une région viticole, sans fond de carte réel.'),
-      h('div', { class: 'map' }, tiles.map((tile) => h('button', {
-        class: `region col-${tile.col} row-${tile.row}${tile.bottles ? ' has' : ''}${v.region === tile.region ? ' on' : ''}`, type: 'button', 'aria-pressed': String(v.region === tile.region),
-        'aria-label': `${tile.region} : ${plural(tile.bottles, 'bouteille')}`, onClick: () => { v.region = v.region === tile.region ? null : tile.region; redraw(); },
-      }, h('span', { class: 'region-name' }, tile.region), h('strong', {}, String(tile.bottles))))),
+      h('p', { class: 'field-hint' }, 'Carte stylisée de la France : chaque case est une région viticole, sans fond de carte réel. Les régions étrangères du référentiel sont en dessous.'),
+      h('div', { class: 'map' }, tiles.map((tile) => tileButton(tile, ` col-${tile.col} row-${tile.row}`))),
+      section('Hors de France', h('div', { class: 'map-foreign' }, abroad.map((tile) => tileButton(tile)))),
       other ? h('p', { class: 'muted' }, `${plural(other, 'bouteille')} hors de ces régions (autres régions ou pays).`) : null,
       v.region ? section(v.region, selected.length
         ? [h('div', { class: 'list' }, selected.map((i) => wineRow(i, { onOpen: (id) => ctx.go('fiche', { wineId: id }) }))),
@@ -124,11 +127,24 @@ export function referentielScreen(ctx) {
   const items = buildItems(ctx.data, ctx.year);
 
   if (!v.name) {
+    const row = (e) => h('li', {}, h('button', { class: 'row', type: 'button', onClick: () => { v.name = e.name; v.edit = false; redraw(); } },
+      h('span', { class: 'row-main' }, h('span', { class: 'row-title' }, e.name)), e.corrected ? h('span', { class: 'tag' }, 'Corrigé') : icon('chevron')));
+    const q = h('input', { type: 'search', value: v.q ?? '', placeholder: v.kind === 'grapes' ? 'Chercher un cépage…' : 'Chercher une appellation…', 'aria-label': 'Chercher dans le référentiel', autocomplete: 'off' });
+    const ul = h('ul', { class: 'plain' });
+    const count = h('p', { class: 'muted', role: 'status' });
+    const draw = () => {
+      v.q = q.value;
+      const t = fold(q.value);
+      const rows = list.filter((e) => !t || fold(e.name).includes(t));
+      count.textContent = t ? `${rows.length} sur ${list.length}` : `${list.length} ${v.kind === 'grapes' ? 'cépages' : 'appellations'}`;
+      fill(ul, ...(rows.length ? rows.map(row) : [h('li', { class: 'muted' }, 'Aucun résultat.')]));
+    };
+    q.addEventListener('input', draw);
+    draw();
     return h('main', { class: 'screen' }, topbar('Référentiel', { onBack: ctx.back }),
-      tabs([{ value: 'grapes', label: 'Cépages' }, { value: 'appellations', label: 'Appellations' }], v.kind, (k) => { v.kind = k; redraw(); }),
-      h('ul', { class: 'plain' }, list.map((e) => h('li', {}, h('button', { class: 'row', type: 'button', onClick: () => { v.name = e.name; v.edit = false; redraw(); } },
-        h('span', { class: 'row-main' }, h('span', { class: 'row-title' }, e.name)), e.corrected ? h('span', { class: 'tag' }, 'Corrigé') : icon('chevron'))))),
-      h('p', { class: 'field-hint' }, 'Les cépages sont ceux de la liste commune : celle des fiches et du profil de goût. Valeurs préparées pour cette appli, à relire : corrigeables, gardées chiffrées avec la cave.'),
+      tabs([{ value: 'grapes', label: 'Cépages' }, { value: 'appellations', label: 'Appellations' }], v.kind, (k) => { v.kind = k; v.q = ''; redraw(); }),
+      h('label', { class: 'searchbox' }, icon('search'), q), count, ul,
+      h('p', { class: 'field-hint' }, 'Valeurs préparées pour cette appli, à relire : corrigeables, gardées chiffrées avec la cave. Les cépages sont ceux de la liste commune, celle des fiches et du profil de goût.'),
       footer());
   }
 

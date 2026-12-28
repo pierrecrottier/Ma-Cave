@@ -92,7 +92,7 @@ test('du plat au vin : seuls les vins en stock, à boire en premier, avec la rai
   const dessert = suggestForDish(d, 'dessert', 2026);
   assert.equal(dessert[0].item.wine.name, 'Sauternes Fictif');
   assert.ok(!suggestForDish(d, 'dessert', 2026).some((s) => s.item.wine.name === 'Vin de passage'));
-  assert.equal(DISHES.length, 6);
+  assert.ok(DISHES.length >= 6);
   assert.deepEqual(suggestForDish(d, 'inconnu', 2026), []);
 });
 

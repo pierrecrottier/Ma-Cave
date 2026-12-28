@@ -6,7 +6,7 @@ import { wineFormScreen } from './wine-form.js';
 import { addEntry, casiersOfCave, casierContents, wineStock } from '../cellar.js';
 import { addWine, updateWine, newWine } from '../wine.js';
 import { deleteWish } from '../wishes.js';
-import { knownGrapes } from '../grapes.js';
+import { suggestionLists } from '../referentiel.js';
 import { buildItems, fold, facetValues } from '../query.js';
 import { localDay, formatDay } from '../util.js';
 
@@ -42,7 +42,7 @@ export function addWineScreen(ctx, { name = '', fromWish = null } = {}) {
 export function newWineScreen(ctx, { name = '', fromWish = null }) {
   return wineFormScreen({
     wine: name ? { name } : null,
-    known: knownGrapes(ctx.data.wines), regions: facetValues(buildItems(ctx.data, ctx.year), 'region'),
+    known: suggestionLists(ctx.data).grapes, ...suggestionLists(ctx.data),
     title: 'Nouvelle fiche', saveLabel: 'Continuer : l’entrée',
     onCancel: ctx.back,
     onSave: async (fields) => {
@@ -59,7 +59,7 @@ export function newWineScreen(ctx, { name = '', fromWish = null }) {
 export function editWineScreen(ctx, { wineId }) {
   const wine = ctx.data.wines.find((w) => w.id === wineId);
   return wineFormScreen({
-    wine, known: knownGrapes(ctx.data.wines), regions: facetValues(buildItems(ctx.data, ctx.year), 'region'),
+    wine, known: suggestionLists(ctx.data).grapes, ...suggestionLists(ctx.data),
     onCancel: ctx.back,
     onSave: async (fields) => { await ctx.update((d) => updateWine(d, wineId, fields, ctx.now())); ctx.back(); },
   });
@@ -98,7 +98,7 @@ export function entryScreen(ctx, { wineId, draft: given }) {
 
   const next = h('button', { class: 'btn primary', type: 'submit' }, 'Continuer');
   return h('main', { class: 'screen' }, topbar('Nouvelle entrée', { onBack: ctx.back }), steps(2),
-    h('div', { class: 'wine-head' }, h('h2', { class: 'fiche-name' }, w.name), h('p', { class: 'muted' }, [w.appellation, w.vintage ?? 'sans millésime', w.type].filter(Boolean).join(' · '))),
+    h('div', { class: 'wine-head' }, h('h2', { class: 'fiche-name' }, w.name), h('p', { class: 'muted' }, [w.appellation, w.vintage ?? 'NM', w.type].filter(Boolean).join(' · '))),
     h('form', { class: 'stack', onSubmit: (e) => {
       e.preventDefault();
       errors.textContent = '';
@@ -205,7 +205,7 @@ export function addedScreen(ctx, { wineId, lotId }) {
     topbar('Vin ajouté à la cave'),
     h('div', { class: 'done' }, h('div', { class: 'popup-icon ok' }, icon('check')),
       h('h2', { class: 'fiche-name' }, w.name),
-      h('p', { class: 'muted' }, [w.appellation, w.vintage ?? 'sans millésime', w.type, w.producer.name].filter(Boolean).join(' · '))),
+      h('p', { class: 'muted' }, [w.appellation, w.vintage ?? 'NM', w.type, w.producer.name].filter(Boolean).join(' · '))),
     section('Entrée', h('p', {}, `+ ${lot.qty} bouteille${lot.qty > 1 ? 's' : ''} · ${String(lot.size).replace('.', ',')} cl`)),
     section('Rangement', h('ul', { class: 'plain' }, places.map((p) => h('li', {}, `${caveName(p.caveId)} · ${p.casier}${p.rangee ? ` · rangée ${p.rangee}` : ''} · ${p.qty}`)))),
     section(lot.origin === 'offert' ? 'Offert' : 'Achat',

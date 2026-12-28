@@ -1,7 +1,7 @@
 // Import CSV (Vivino ou autre) : l'utilisateur choisit les colonnes, voit un aperçu avec doublons et lignes rejetées,
 // puis valide. Les en-têtes réels de Vivino ne sont pas connus : rien n'est supposé, on ne fait que proposer.
 import { newWine, addWine, canonicalGrape } from './wine.js';
-import { knownGrapes } from './grapes.js';
+import { suggestionLists } from './referentiel.js';
 import { addEntry } from './cellar.js';
 import { addTasting } from './tasting.js';
 import { fold, localDay } from './util.js';
@@ -92,7 +92,7 @@ export function buildImportPlan(data, parsed, mapping) {
   const key = (name, vintage, producer) => `${fold(name)}|${vintage ?? ''}|${fold(producer)}`;
   const seen = new Set(data.wines.map((w) => key(w.name, w.vintage, w.producer?.name)));
   const plan = { items: [], duplicates: [], rejected: [], warnings: [] };
-  const known = knownGrapes(data.wines);
+  const known = suggestionLists(data).grapes;
 
   parsed.rows.forEach((row, index) => {
     const line = index + 2; // la ligne 1 contient les en-têtes

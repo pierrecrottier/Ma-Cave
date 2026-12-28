@@ -6,7 +6,7 @@ import { wineFields, errorList } from './wine-form.js';
 import { addTasting, updateTasting, tastingsOfWine } from '../tasting.js';
 import { addWine, newWine } from '../wine.js';
 import { removeBottles, wineLocations, wineStock } from '../cellar.js';
-import { knownGrapes } from '../grapes.js';
+import { suggestionLists } from '../referentiel.js';
 import { buildItems, fold, facetValues, sortItems } from '../query.js';
 import { localDay, formatDay, casierLabel } from '../util.js';
 
@@ -85,7 +85,7 @@ export function tastingScreen(ctx, { wineId, tastingId = null }) {
 
 /** A3 : vin dégusté hors cave, avec autant d'informations qu'une fiche de la cave. */
 export function offCellarScreen(ctx) {
-  const fields = wineFields({ wine: null, known: knownGrapes(ctx.data.wines), regions: facetValues(buildItems(ctx.data, ctx.year), 'region') });
+  const fields = wineFields({ wine: null, known: suggestionLists(ctx.data).grapes, ...suggestionLists(ctx.data) });
   const date = h('input', { type: 'date', value: localDay(new Date(ctx.now())), required: true });
   const rating = ratingInput(4);
   const comment = h('textarea', { rows: '4', placeholder: 'Nez, bouche, finale, où vous l’avez bu…', 'aria-label': 'Commentaire' });

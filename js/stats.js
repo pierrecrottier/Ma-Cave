@@ -2,6 +2,7 @@
 import { buildItems, VINTAGE_BUCKETS, typeLabel } from './query.js';
 import { caveStock } from './cellar.js';
 import { knownGrapes } from './grapes.js';
+import { REGIONS_REF } from './data/referentiel.js';
 import { collatorFr, fold } from './util.js';
 
 export function totals(data) {
@@ -42,9 +43,20 @@ export function winesInRegion(data, region) {
   return buildItems(data).filter((i) => i.stock > 0 && fold(i.wine.region) === fold(region));
 }
 
+/** Régions et pays du référentiel qui ne sont pas sur la grille de France : une case chacun, sous la carte. */
+export function foreignTiles(data) {
+  const onGrid = new Set(MAP_REGIONS.map((t) => fold(t.region)));
+  const items = buildItems(data).filter((i) => i.stock > 0);
+  return REGIONS_REF.filter((r) => !onGrid.has(fold(r))).map((region) => {
+    const here = items.filter((i) => fold(i.wine.region) === fold(region));
+    return { region, bottles: here.reduce((n, i) => n + i.stock, 0), wines: here.length };
+  });
+}
+
+/** Bouteilles dont la région n'est ni sur la grille ni dans le référentiel (région libre, ou sans région). */
 export function unmappedBottles(data) {
-  const mapped = new Set(MAP_REGIONS.map((t) => fold(t.region)));
-  return buildItems(data).filter((i) => i.stock > 0 && !mapped.has(fold(i.wine.region))).reduce((n, i) => n + i.stock, 0);
+  const known = new Set([...MAP_REGIONS.map((t) => t.region), ...REGIONS_REF].map(fold));
+  return buildItems(data).filter((i) => i.stock > 0 && !known.has(fold(i.wine.region))).reduce((n, i) => n + i.stock, 0);
 }
 
 const bucketLabel = (id) => VINTAGE_BUCKETS.find((b) => b.id === id).label;

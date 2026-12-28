@@ -347,3 +347,7 @@ dialog.sheet.center .sheet-body { padding: 24px 20px 12px; max-height: none; }
 .popup .btn.link { align-self: center; border: 0; text-decoration: none; }
 .tile { padding: 0 16px; gap: 12px; font-size: 17px; }
 .tile > span:not(.tile-icon) { flex: 1; min-width: 0; white-space: nowrap; }
+
+/* carte : régions et pays étrangers du référentiel */
+.map-foreign { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.map-foreign .region { min-height: 64px; }

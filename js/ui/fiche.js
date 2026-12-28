@@ -55,7 +55,7 @@ export function ficheScreen(ctx, { wineId, tab = 'fiche' }) {
   const head = h('div', { class: 'fiche-head' }, photo,
     h('div', {},
       h('h2', { class: 'fiche-name' }, w.name),
-      h('p', { class: 'muted' }, [w.appellation, w.vintage ?? 'sans millésime'].filter(Boolean).join(' · ')),
+      h('p', { class: 'muted' }, [w.appellation, w.vintage ?? 'NM'].filter(Boolean).join(' · ')),
       h('div', { class: 'pills' }, h('span', { class: 'pill type' }, typeLabel(w.type)), statusPill)));
 
   const actions = h('div', { class: 'actions-block' },

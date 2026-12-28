@@ -97,3 +97,13 @@ test('les textes de la fiche sont nettoyés : espaces en trop retirés (région,
   const w = newWine({ name: ' Vin ', region: 'Bordeaux ', appellation: ' Pommard', country: 'France ', producer: { name: ' Dom ', address: ' 1 rue ' } });
   assert.deepEqual([w.region, w.appellation, w.country, w.producer.name, w.producer.address], ['Bordeaux', 'Pommard', 'France', 'Dom', '1 rue']);
 });
+
+import { parseVintage } from '../js/wine.js';
+
+test('parseVintage : année, « NM » et variantes = sans millésime, le reste est refusé', () => {
+  assert.equal(parseVintage('2019'), 2019);
+  assert.equal(parseVintage(' 2019 '), 2019);
+  for (const nm of ['', '  ', 'NM', 'nm', 'N.M.', 'N M', 'NV', 'nv', 'Non millésimé', 'non millesime', 'sans millésime']) assert.equal(parseVintage(nm), null, nm);
+  for (const bad of ['abc', '19', '20190', '2019a', '12/2019']) assert.ok(Number.isNaN(parseVintage(bad)), bad);
+  assert.ok(validateWine(newWine({ name: 'X', vintage: parseVintage('abc') })).some((e) => /millésime/.test(e)));
+});

@@ -1,8 +1,7 @@
 // Accueil (H1) : deux actions principales, explorer, « à boire maintenant », réglages.
 import { h } from './dom.js';
 import { icon } from './icons.js';
-import { openSheet, wineRow, section, footer } from './widgets.js';
-import { buildItems, sortItems } from '../query.js';
+import { openSheet, section, footer } from './widgets.js';
 import { sinceLabel } from '../util.js';
 
 const EXPLORE = [
@@ -25,9 +24,6 @@ function backupPopup(ctx) {
 }
 
 export function homeScreen(ctx) {
-  const items = buildItems(ctx.data, ctx.year);
-  const drink = sortItems(items.filter((i) => i.stock > 0 && i.status === 'a-boire'), { key: 'rating', dir: 'desc' }).slice(0, 5);
-
   const q = h('input', { type: 'search', placeholder: 'Chercher un vin, une appellation…', 'aria-label': 'Chercher un vin', autocomplete: 'off' });
   const search = h('form', { class: 'searchbox', role: 'search', onSubmit: (e) => {
     e.preventDefault();
@@ -44,10 +40,6 @@ export function homeScreen(ctx) {
     h('button', { class: 'tile', type: 'button', onClick: () => ctx.go('addwine') }, h('span', { class: 'tile-icon' }, icon('plus')), h('span', {}, 'Ajouter un vin à ma cave'), icon('chevron', 'tile-chevron')),
     section('Explorer', h('div', { class: 'mini-grid' }, EXPLORE.map(([ic, label, route]) =>
       h('button', { class: 'mini', type: 'button', onClick: () => ctx.go(route) }, icon(ic), h('span', {}, label))))),
-    section('À boire maintenant',
-      drink.length
-        ? h('div', { class: 'list' }, drink.map((i) => wineRow(i, { onOpen: (id) => ctx.go('fiche', { wineId: id }) })))
-        : h('p', { class: 'muted' }, ctx.data.wines.length ? 'Aucun vin n’est dans sa période de dégustation.' : 'Ajoutez un premier vin pour le voir ici.')),
     section('Réglages', h('div', { class: 'menu' }, [
       ['cellars', 'Mes caves', 'caves'], ['file', 'Importer un fichier CSV', 'import'],
       ['shield', 'Sauvegarde et restauration', 'backup'], ['key', 'Changer le mot de passe', 'password'],

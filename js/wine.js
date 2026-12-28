@@ -52,6 +52,13 @@ function normalize(w) {
   };
 }
 
+/** Lit le champ Millésime : une année, ou « NM » / « NV » / « non millésimé » (= sans millésime). Texte invalide : NaN, refusé par la validation. */
+export function parseVintage(text) {
+  const t = String(text ?? '').normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();
+  if (t === '' || /^(n\.?\s?[mv]\.?|non\s?millesime(e)?|sans(\s?millesime)?)$/.test(t)) return null;
+  return /^\d{4}$/.test(t) ? Number(t) : NaN;
+}
+
 const isYear = (v) => Number.isInteger(v) && v >= 1000 && v <= 2999;
 
 export function validateWine(w) {

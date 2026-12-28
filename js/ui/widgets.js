@@ -109,7 +109,7 @@ export function promptDialog({ title, label, value = '', confirm = 'Enregistrer'
 // ---------- lignes de vin ----------
 
 export function wineSub(w) {
-  return [w.appellation || w.region, w.vintage ?? 'sans millésime'].filter(Boolean).join(' · ');
+  return [w.appellation || w.region, w.vintage ?? 'NM'].filter(Boolean).join(' · ');
 }
 
 /** Ligne de la liste des vins. `item` vient de buildItems. */
