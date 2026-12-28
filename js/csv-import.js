@@ -1,6 +1,6 @@
 // Import CSV (Vivino ou autre) : l'utilisateur choisit les colonnes, voit un aperçu avec doublons et lignes rejetées,
 // puis valide. Les en-têtes réels de Vivino ne sont pas connus : rien n'est supposé, on ne fait que proposer.
-import { newWine, addWine, canonicalGrape, parseVintage } from './wine.js';
+import { newWine, addWine, canonicalGrape, parseVintage, categoryOf } from './wine.js';
 import { suggestionLists } from './referentiel.js';
 import { addEntry } from './cellar.js';
 import { addTasting } from './tasting.js';
@@ -11,10 +11,13 @@ export const FIELDS = [
   { id: 'producer', label: 'Producteur', hints: ['winery', 'producer', 'producteur', 'domaine', 'chateau'] },
   { id: 'vintage', label: 'Millésime', hints: ['vintage', 'millesime', 'annee', 'year'] },
   { id: 'type', label: 'Type', hints: ['type', 'style', 'couleur', 'color'] },
+  { id: 'category', label: 'Catégorie (vin / spiritueux)', hints: ['categorie', 'category'] },
   { id: 'region', label: 'Région', hints: ['region'] },
   { id: 'country', label: 'Pays', hints: ['country', 'pays'] },
   { id: 'appellation', label: 'Appellation', hints: ['appellation', 'sub region', 'subregion'] },
   { id: 'grapes', label: 'Cépages', hints: ['grapes', 'grape', 'cepage', 'varietal'] },
+  { id: 'abv', label: 'Degré d’alcool (spiritueux)', hints: ['degre', 'abv', 'alcool', 'alcohol'] },
+  { id: 'age', label: 'Âge en années (spiritueux)', hints: ['age (ans)', 'age ans', 'vieillissement', 'age statement', 'age'] },
   { id: 'drinkFrom', label: 'À boire à partir de (année)', hints: ['a boire a partir', 'boire a partir', 'drink from', 'apogee debut'] },
   { id: 'drinkTo', label: 'À boire jusqu’à (année)', hints: ['a boire jusqu', 'boire jusqu', 'drink until', 'drink to', 'apogee fin'] },
   { id: 'status', label: 'Ma cave / Hors cave', hints: ['statut', 'status', 'ma cave', 'hors cave', 'localisation'] },
@@ -90,6 +93,26 @@ function parseStatus(text) {
   return 'unknown';
 }
 
+/** Genre de spiritueux d'après le texte ; null si non reconnu. */
+const SPIRIT_PATTERNS = [
+  ['gin', /\bgin\b/], ['whisky', /whisk(e)?y|bourbon|scotch|single malt/], ['rhum', /\b(rhum|rum|ron)\b/],
+  ['cognac et armagnac', /cognac|armagnac/], ['vodka', /vodka/], ['tequila et mezcal', /tequila|mezcal/], ['liqueur', /liqueur/],
+];
+function guessSpiritKind(text) {
+  const t = fold(text);
+  if (!t) return null;
+  const hit = SPIRIT_PATTERNS.find(([, re]) => re.test(t));
+  return hit ? hit[0] : null;
+}
+
+function parseCategory(text) {
+  const t = fold(text);
+  if (!t) return null;
+  if (/^(vins?|wines?)$/.test(t)) return 'vin';
+  if (/^(spiritueux|spiritueuses?|spirits?)$/.test(t)) return 'spiritueux';
+  return 'unknown';
+}
+
 function parseDay(text) {
   const t = String(text).trim();
   let m = t.match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -121,11 +144,36 @@ export function buildImportPlan(data, parsed, mapping) {
     if (seen.has(k)) { plan.duplicates.push({ line, reason: 'Ce vin existe déjà (même nom, millésime et producteur).' }); return; }
     seen.add(k);
 
+    const rawCategory = cell(row, 'category');
+    const typeText = cell(row, 'type');
+    let category = parseCategory(rawCategory);
+    if (category === 'unknown') { warn(`Catégorie « ${rawCategory} » non reconnue : « vin » par défaut.`); category = 'vin'; }
+    if (category === null) category = guessSpiritKind(typeText) ? 'spiritueux' : 'vin';
+    const spirit = category === 'spiritueux';
+
     let type = 'rouge';
-    if (mapping.type >= 0) {
-      const g = guessType(cell(row, 'type'));
+    if (spirit) {
+      type = guessSpiritKind(typeText);
+      if (!type) { type = 'autre spiritueux'; if (typeText) warn(`Genre « ${typeText} » non reconnu : « autre spiritueux » par défaut.`); }
+    } else if (mapping.type >= 0) {
+      const g = guessType(typeText);
       type = g.type;
-      if (!g.known) warn(`Type « ${cell(row, 'type')} » non reconnu : « rouge » par défaut.`);
+      if (!g.known) warn(`Type « ${typeText} » non reconnu : « rouge » par défaut.`);
+    }
+
+    let abv = null; let age = null;
+    if (spirit) {
+      const rawAbv = cell(row, 'abv');
+      if (rawAbv) {
+        const t = rawAbv.replace(',', '.').replace(/\s*%\s*(vol\.?)?$/i, '');
+        if (/^\d+(\.\d+)?$/.test(t) && Number(t) > 0 && Number(t) <= 100) abv = Number(t);
+        else warn(`Degré d’alcool illisible (« ${rawAbv} ») : ignoré.`);
+      }
+      const rawAge = cell(row, 'age');
+      if (rawAge) {
+        if (/^\d+$/.test(rawAge) && Number(rawAge) <= 100) age = Number(rawAge);
+        else warn(`Âge illisible (« ${rawAge} ») : ignoré.`);
+      }
     }
 
     const rawQty = cell(row, 'quantity');
@@ -162,7 +210,7 @@ export function buildImportPlan(data, parsed, mapping) {
     }
 
     let drinkFrom = null; let drinkTo = null;
-    for (const [id, label] of [['drinkFrom', 'de'], ['drinkTo', 'jusqu’à']]) {
+    for (const [id, label] of spirit ? [] : [['drinkFrom', 'de'], ['drinkTo', 'jusqu’à']]) {
       const raw = cell(row, id);
       if (!raw) continue;
       if (!/^\d{4}$/.test(raw) || Number(raw) < 1000 || Number(raw) > 2999) { warn(`Période de dégustation (${label}) illisible (« ${raw} ») : ignorée.`); continue; }
@@ -174,10 +222,10 @@ export function buildImportPlan(data, parsed, mapping) {
     }
 
     const wine = newWine({
-      name, type, vintage, drinkFrom, drinkTo,
+      name, category, type, vintage, drinkFrom, drinkTo, abv, age,
       producer: { name: producer, address: '' },
       region: cell(row, 'region'), country: cell(row, 'country'), appellation: cell(row, 'appellation'),
-      grapes: cell(row, 'grapes').split(/[,;/]/).map((g) => g.trim()).filter(Boolean).map((g) => canonicalGrape(g, known)),
+      grapes: spirit ? [] : cell(row, 'grapes').split(/[,;/]/).map((g) => g.trim()).filter(Boolean).map((g) => canonicalGrape(g, known)),
     });
     plan.items.push({ line, wine, quantity, tasting });
   });
@@ -191,7 +239,7 @@ export function applyImportPlan(data, plan, { caveId, casier = 'À ranger' }, no
     d = addWine(d, item.wine, now);
     if (item.quantity > 0) {
       d = addEntry(d, {
-        wineId: item.wine.id, size: 75, qty: item.quantity, origin: 'achat', date: localDay(new Date(now)),
+        wineId: item.wine.id, size: categoryOf(item.wine) === 'spiritueux' ? 70 : 75, qty: item.quantity, origin: 'achat', date: localDay(new Date(now)),
         placements: [{ caveId, casier, qty: item.quantity }],
       }, now);
     }

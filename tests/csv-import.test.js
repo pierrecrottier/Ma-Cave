@@ -170,3 +170,69 @@ test('période de dégustation importée (de / jusqu’à), années invalides ou
   const d = applyImportPlan(emptyData(), plan, { caveId: emptyData().caves[0].id }, 1);
   assert.equal(d.wines.length, 6);
 });
+
+test('spiritueux : colonne Catégorie, genre deviné, degré et âge lus, cépages ignorés, flacon de 70 cl', () => {
+  const csv = 'Nom;Catégorie;Type;Pays;Cépages;Degré;Âge (ans);Quantité\n'
+    + 'Gin Fictif;Spiritueux;Gin;Écosse;Merlot;43,5 %;;2\n'
+    + 'Whisky Fictif;spiritueux;Single malt whisky;Écosse;;40;12;1\n'
+    + 'Rhum Fictif;Spiritueux;;Martinique;;55;;1\n'
+    + 'Cognac Fictif;Spiritueux;Truc inconnu;France;;80000;1,5;1\n'
+    + 'Pommard Fictif;Vin;rouge;France;Pinot noir;;;3\n'
+    + 'Sans Catégorie;;Gin;France;;;;1\n';
+  const parsed = parseCsv(csv);
+  const map = guessMapping(parsed.headers);
+  assert.ok(['category', 'abv', 'age'].every((id) => FIELDS.some((f) => f.id === id) && map[id] >= 0), JSON.stringify(map));
+  assert.equal(map.grapes, 4, 'Cépages ne doit pas être pris pour la colonne Âge');
+  const d0 = emptyData();
+  const plan = buildImportPlan(d0, parsed, map);
+  const by = Object.fromEntries(plan.items.map((i) => [i.wine.name, i]));
+  assert.equal(by['Gin Fictif'].wine.category, 'spiritueux');
+  assert.equal(by['Gin Fictif'].wine.type, 'gin');
+  assert.equal(by['Gin Fictif'].wine.abv, 43.5);
+  assert.deepEqual(by['Gin Fictif'].wine.grapes, []);
+  assert.equal(by['Whisky Fictif'].wine.type, 'whisky');
+  assert.equal(by['Whisky Fictif'].wine.age, 12);
+  assert.equal(by['Rhum Fictif'].wine.type, 'autre spiritueux', 'genre non renseigné');
+  assert.equal(by['Cognac Fictif'].wine.type, 'autre spiritueux');
+  assert.equal(by['Cognac Fictif'].wine.abv, null, 'degré hors limites ignoré');
+  assert.equal(by['Cognac Fictif'].wine.age, null, 'âge non entier ignoré');
+  assert.equal(by['Pommard Fictif'].wine.category, 'vin');
+  assert.equal(by['Sans Catégorie'].wine.category, 'spiritueux', 'genre reconnu sans catégorie : spiritueux');
+  assert.ok(plan.warnings.some((w) => w.line === 5), 'avertissement pour la ligne du cognac');
+  const d = applyImportPlan(d0, plan, { caveId: d0.caves[0].id }, Date.UTC(2026, 5, 1));
+  assert.equal(d.lots.find((l) => l.wineId === by['Gin Fictif'].wine.id).size, 70);
+  assert.equal(d.lots.find((l) => l.wineId === by['Pommard Fictif'].wine.id).size, 75);
+});
+
+test('catégorie : vin ou spiritueux, genre, degré et âge ; spiritueux sans cépages ni période', () => {
+  const csv = 'Nom;Catégorie;Type;Cépages;À boire à partir de;Degré d\'alcool (%);Âge (ans);Quantité en stock\n'
+    + 'Pommard;vin;rouge;Pinot noir;2024;;;3\n'
+    + 'Gin Fictif;spiritueux;gin;Merlot;2020;43,5;;2\n'     // cépages et période ignorés
+    + 'Whisky 12;Spiritueux;Whiskey;;;40 %;12;1\n'          // genre par synonyme, degré avec %, âge
+    + 'Armagnac Test;;Armagnac;;;42;;1\n'                    // catégorie vide : déduite du genre
+    + 'Vin Sans Cat;;rouge;;;;;1\n'                          // catégorie vide + type de vin : vin
+    + 'Truc;spiritueux;sirop;;;150;1.5;1\n'                  // genre inconnu, degré et âge invalides
+    + 'Machin;boisson;;;;;;1\n';                             // catégorie inconnue : vin, avertissement
+  const p = parseCsv(csv);
+  const m = guessMapping(p.headers);
+  for (const id of ['category', 'abv', 'age']) assert.ok(FIELDS.some((f) => f.id === id), id);
+  assert.equal(m.category, 1); assert.equal(m.abv, 5); assert.equal(m.age, 6); assert.equal(m.grapes, 3);
+  const d0 = emptyData();
+  const plan = buildImportPlan(d0, p, m);
+  const by = Object.fromEntries(plan.items.map((i) => [i.wine.name, i.wine]));
+  assert.equal(by['Pommard'].category, 'vin');
+  assert.deepEqual(by['Pommard'].grapes, ['Pinot noir']); assert.equal(by['Pommard'].drinkFrom, 2024);
+  assert.equal(by['Gin Fictif'].category, 'spiritueux'); assert.equal(by['Gin Fictif'].type, 'gin');
+  assert.equal(by['Gin Fictif'].abv, 43.5); assert.deepEqual(by['Gin Fictif'].grapes, []); assert.equal(by['Gin Fictif'].drinkFrom, null);
+  assert.equal(by['Whisky 12'].type, 'whisky'); assert.equal(by['Whisky 12'].abv, 40); assert.equal(by['Whisky 12'].age, 12);
+  assert.equal(by['Armagnac Test'].category, 'spiritueux'); assert.equal(by['Armagnac Test'].type, 'cognac et armagnac');
+  assert.equal(by['Vin Sans Cat'].category, 'vin');
+  assert.equal(by['Truc'].type, 'autre spiritueux'); assert.equal(by['Truc'].abv, null); assert.equal(by['Truc'].age, null);
+  assert.equal(by['Machin'].category, 'vin');
+  assert.deepEqual(plan.warnings.map((w) => w.line).sort(), [7, 7, 7, 8], 'Truc : genre, degré, âge ; Machin : catégorie');
+  assert.equal(plan.rejected.length, 0);
+  const d = applyImportPlan(d0, plan, { caveId: d0.caves[0].id }, 1);
+  assert.equal(d.wines.length, 7);
+  const gin = d.wines.find((w) => w.name === 'Gin Fictif');
+  assert.equal(d.lots.find((l) => l.wineId === gin.id).size, 70, 'un spiritueux est entré en 70 cl');
+});
