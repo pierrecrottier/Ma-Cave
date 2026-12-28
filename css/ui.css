@@ -375,3 +375,16 @@ dialog.sheet.center .sheet-body { padding: 24px 20px 12px; max-height: none; }
   .filter-btn { padding: 0 10px; gap: 6px; }
 }
 @media (max-width: 340px) { .filter-btn .btn-label { display: none; } }
+
+/* Filtre « Millésime » libre : deux champs d'année et une double glissière. */
+.year-row { display: flex; gap: 12px; }
+.year-label { display: flex; align-items: center; gap: 8px; flex: 1; color: var(--muted); }
+.year-input { flex: 1; min-width: 0; text-align: center; font-variant-numeric: tabular-nums; }
+.range2 { position: relative; height: 36px; margin: 4px 0 8px; }
+.range2::before { content: ''; position: absolute; left: 14px; right: 14px; top: 50%; height: 4px; border-radius: 2px; background: var(--field); transform: translateY(-50%); }
+.range2 input[type="range"] { position: absolute; left: 0; top: 0; width: 100%; height: 36px; margin: 0; padding: 0; background: transparent; border: 0; pointer-events: none; appearance: none; -webkit-appearance: none; }
+.range2 input[type="range"]::-webkit-slider-runnable-track { background: transparent; height: 36px; }
+.range2 input[type="range"]::-moz-range-track { background: transparent; height: 36px; }
+.range2 input[type="range"]::-webkit-slider-thumb { pointer-events: auto; appearance: none; -webkit-appearance: none; width: 28px; height: 28px; margin-top: 4px; border-radius: 50%; border: 3px solid #fff; background: var(--acc); box-shadow: 0 1px 4px rgb(0 0 0 / 35%); }
+.range2 input[type="range"]::-moz-range-thumb { pointer-events: auto; width: 22px; height: 22px; border-radius: 50%; border: 3px solid #fff; background: var(--acc); box-shadow: 0 1px 4px rgb(0 0 0 / 35%); }
+.range2 input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px rgb(122 31 53 / 35%); }

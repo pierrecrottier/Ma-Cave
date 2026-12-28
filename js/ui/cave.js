@@ -3,7 +3,7 @@ import { h, fill } from './dom.js';
 import { icon } from './icons.js';
 import { openSheet, chipGroup, wineRow, emptyState, topbar, tabs } from './widgets.js';
 import {
-  buildItems, applyFilters, sortItems, groupItems, facetValues, typeLabel, emptyFilters, activeFilterCount, VINTAGE_BUCKETS,
+  buildItems, applyFilters, sortItems, groupItems, facetValues, typeLabel, emptyFilters, activeFilterCount, vintageSpan, vintageFilterActive, emptyVintageFilter,
 } from '../query.js';
 import { STATUS_LABELS } from '../tasting.js';
 
@@ -34,6 +34,56 @@ function sortSummary(view) {
   return `Triés par ${key} (${dir.toLowerCase()})${view.group === 'none' ? '' : ` · groupés par ${group.label.toLowerCase()}`}`;
 }
 
+/** Filtre « Millésime » libre : deux champs (de… à…), une double glissière sur l'étendue de la cave, et « Sans millésime ». */
+function vintageField(draft, items, refresh) {
+  const span = vintageSpan(items);
+  const year = (text) => (/^\d{4}$/.test(text.trim()) ? Number(text.trim()) : null);
+  const box = (id, aria, placeholder) => h('input', { type: 'text', inputmode: 'numeric', maxlength: '4', id, 'aria-label': aria, placeholder, autocomplete: 'off', class: 'year-input' });
+  const from = box('v-min', 'Millésime à partir de', span ? String(span.min) : 'AAAA');
+  const to = box('v-max', 'Millésime jusqu’à', span ? String(span.max) : 'AAAA');
+  const slider = span && span.max > span.min;
+  const lo = slider ? h('input', { type: 'range', min: span.min, max: span.max, step: 1, 'aria-label': 'Millésime minimum' }) : null;
+  const hi = slider ? h('input', { type: 'range', min: span.min, max: span.max, step: 1, 'aria-label': 'Millésime maximum' }) : null;
+  const none = chipGroup({ options: [{ value: 'none', label: 'Sans millésime' }], value: draft.vintage.none ? ['none'] : [], multi: true, label: 'Vins sans millésime',
+    onChange: (v) => { draft.vintage.none = v.includes('none'); refresh(); sync(); } });
+  const clamp = (y) => Math.max(span.min, Math.min(span.max, y));
+  function sync(skip) {
+    const v = draft.vintage;
+    if (skip !== from) from.value = v.min ?? '';
+    if (skip !== to) to.value = v.max ?? '';
+    if (slider) { lo.value = clamp(v.min ?? span.min); hi.value = clamp(v.max ?? span.max); }
+    reset.hidden = !vintageFilterActive(v);
+  }
+  const typed = (input, key) => () => {
+    const text = input.value.trim();
+    if (text === '') draft.vintage[key] = null;
+    else if (year(text) != null) draft.vintage[key] = year(text);
+    else return; // saisie en cours : on attend 4 chiffres
+    refresh(); sync(input);
+  };
+  from.addEventListener('input', typed(from, 'min'));
+  to.addEventListener('input', typed(to, 'max'));
+  const slid = (moved) => () => {
+    let a = Number(lo.value); let b = Number(hi.value);
+    if (a > b) { if (moved === lo) a = b; else b = a; }
+    draft.vintage.min = a === span.min ? null : a;
+    draft.vintage.max = b === span.max ? null : b;
+    refresh(); sync();
+  };
+  if (slider) { lo.addEventListener('input', slid(lo)); hi.addEventListener('input', slid(hi)); }
+  const reset = h('button', { class: 'btn link', type: 'button', hidden: true, onClick: () => { draft.vintage = emptyVintageFilter(); none.set([]); refresh(); sync(); } }, 'Tous les millésimes');
+  sync();
+  return {
+    element: h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Millésime'),
+      h('div', { class: 'year-row' }, h('label', { class: 'year-label' }, 'De', from), h('label', { class: 'year-label' }, 'à', to)),
+      slider ? h('div', { class: 'range2' }, lo, hi) : null,
+      none.element,
+      h('p', { class: 'field-hint' }, span ? `Vos vins vont de ${span.min} à ${span.max}. Tapez une année, ou glissez les curseurs.` : 'Tapez une année de début et/ou de fin.'),
+      reset),
+    reset() { none.set([]); sync(); },
+  };
+}
+
 function filterSheet(ctx, view, items, done) {
   const draft = JSON.parse(JSON.stringify(view.filters));
   const caveOptions = ctx.data.caves.map((c) => ({ value: c.id, label: c.name }));
@@ -47,13 +97,14 @@ function filterSheet(ctx, view, items, done) {
     return h('div', { class: 'field' }, h('span', { class: 'field-label' }, label), g.element);
   };
   const opts = (values, fmt = (v) => v) => values.map((v) => ({ value: v, label: fmt(v) }));
+  const vintage = vintageField(draft, items, () => refresh());
   const body = (close) => {
     const sections = [
       make('scope', [{ value: 'cave', label: 'Dans ma cave' }, { value: 'hors-cave', label: 'Hors cave' }, { value: 'all', label: 'Tous' }], 'Afficher', false),
       make('types', opts(facetValues(items, 'type'), typeLabel), 'Type'),
       make('regions', opts(facetValues(items, 'region')), 'Région'),
       spirits ? null : make('grapes', opts(facetValues(items, 'grape')), 'Cépage'),
-      make('vintages', VINTAGE_BUCKETS.map((b) => ({ value: b.id, label: b.label })), 'Millésime'),
+      vintage.element,
       ctx.data.caves.length > 1 ? make('caves', caveOptions, 'Cave') : null,
       make('casiers', opts(facetValues(items, 'casier')), 'Casier'),
       spirits ? null : make('statuses', Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label })), 'Période de dégustation'),
@@ -64,6 +115,7 @@ function filterSheet(ctx, view, items, done) {
         h('button', { class: 'btn', type: 'button', onClick: () => {
           Object.assign(draft, { ...emptyFilters(), q: draft.q, category: draft.category });
           for (const [key, g] of Object.entries(groups)) g.set(key === 'scope' ? 'cave' : []);
+          vintage.reset();
           refresh();
         } }, 'Réinitialiser'),
         h('button', { class: 'btn primary', type: 'button', onClick: () => close(draft) }, count)));

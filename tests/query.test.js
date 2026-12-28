@@ -4,7 +4,7 @@ import { emptyData } from '../js/model.js';
 import { newWine, addWine } from '../js/wine.js';
 import { addCave, addEntry, removeBottles } from '../js/cellar.js';
 import { addTasting } from '../js/tasting.js';
-import { buildItems, applyFilters, sortItems, groupItems, queryWines, facetValues, VINTAGE_BUCKETS } from '../js/query.js';
+import { buildItems, applyFilters, sortItems, groupItems, queryWines, facetValues, VINTAGE_BUCKETS, vintageFilter, vintageSpan, activeFilterCount, emptyFilters } from '../js/query.js';
 
 // Cave fictive : 6 vins en cave, 1 vin dégusté hors cave, 1 vin entièrement bu.
 function fixture() {
@@ -35,7 +35,7 @@ function fixture() {
   return { d, wines, c1, c2 };
 }
 const names = (items) => items.map((i) => i.wine.name);
-const F = (o = {}) => ({ q: '', types: [], regions: [], grapes: [], vintages: [], caves: [], casiers: [], statuses: [], scope: 'cave', ...o });
+const F = (o = {}) => ({ q: '', types: [], regions: [], grapes: [], vintage: { min: null, max: null, none: false }, caves: [], casiers: [], statuses: [], scope: 'cave', ...o });
 
 test('buildItems : stock, statut, emplacements, note, date d\'entrée', () => {
   const { d, wines } = fixture();
@@ -74,9 +74,9 @@ test('filtres : type, région, cépage, millésime, cave, casier, statut (choix 
   assert.equal(applyFilters(items, F({ types: ['rouge'] })).length, 4);
   assert.deepEqual(names(applyFilters(items, F({ regions: ['Bordeaux', 'Médoc'] }))).sort(), ['Pauillac Fictif', 'Sauternes Fictif']);
   assert.deepEqual(names(applyFilters(items, F({ grapes: ['Merlot'] }))), ['Pauillac Fictif']);
-  assert.deepEqual(names(applyFilters(items, F({ vintages: ['sans'] }))), ['Riesling Fictif']);
-  assert.deepEqual(names(applyFilters(items, F({ vintages: ['avant-2018'] }))).sort(), ['Gevrey Fictif', 'Pauillac Fictif']);
-  assert.deepEqual(names(applyFilters(items, F({ vintages: ['2022-apres'] }))), ['Sauternes Fictif']);
+  assert.deepEqual(names(applyFilters(items, F({ vintage: vintageFilter('sans') }))), ['Riesling Fictif']);
+  assert.deepEqual(names(applyFilters(items, F({ vintage: vintageFilter('avant-2018') }))).sort(), ['Gevrey Fictif', 'Pauillac Fictif']);
+  assert.deepEqual(names(applyFilters(items, F({ vintage: vintageFilter('2022-apres') }))), ['Sauternes Fictif']);
   assert.deepEqual(names(applyFilters(items, F({ caves: [c2] }))).sort(), ['Pauillac Fictif', 'Sauternes Fictif']);
   assert.deepEqual(names(applyFilters(items, F({ casiers: ['B3'] }))), ['Gevrey Fictif']);
   assert.deepEqual(names(applyFilters(items, F({ statuses: ['apogee-depassee'] }))), ['Pauillac Fictif']);
@@ -128,4 +128,50 @@ test('queryWines enchaîne filtre, tri et regroupement', () => {
   const { d } = fixture();
   const groups = queryWines(d, { filters: F({ types: ['rouge'] }), sort: { key: 'name', dir: 'asc' }, group: 'region', year: 2026 });
   assert.deepEqual(groups.map((g) => g.label), ['Bourgogne', 'Médoc', 'Sans région']);
+});
+
+test('millésime libre : de… à…, bornes incluses, une borne seule, « sans millésime » ajouté à la sélection', () => {
+  const { d } = fixture();
+  const items = buildItems(d, 2026);
+  const vint = (n) => items.find((i) => i.wine.name === n).wine.vintage;
+  const inRange = (min, max, none = false) => items
+    .filter((i) => i.stock > 0) // la portée par défaut est « dans ma cave »
+    .filter((i) => (i.wine.vintage == null ? none : (min == null || i.wine.vintage >= min) && (max == null || i.wine.vintage <= max)))
+    .map((i) => i.wine.name).sort();
+  const run = (v) => names(applyFilters(items, F({ vintage: v }))).sort();
+  const years = items.filter((i) => i.stock > 0).map((i) => i.wine.vintage).filter((y) => y != null).sort();
+  const [lo, hi] = [years[0], years.at(-1)];
+  // plage libre quelconque, bornes incluses
+  assert.deepEqual(run({ min: lo, max: lo, none: false }), inRange(lo, lo));
+  assert.ok(run({ min: lo, max: lo, none: false }).length >= 1);
+  assert.deepEqual(run({ min: lo + 1, max: hi - 1, none: false }), inRange(lo + 1, hi - 1));
+  // une seule borne
+  assert.deepEqual(run({ min: hi, max: null, none: false }), inRange(hi, null));
+  assert.deepEqual(run({ min: null, max: lo, none: false }), inRange(null, lo));
+  // bornes inversées : on les remet dans l'ordre plutôt que de tout masquer
+  assert.deepEqual(run({ min: hi, max: lo, none: false }), inRange(lo, hi));
+  // sans millésime : seul, ou ajouté à une plage (union)
+  assert.deepEqual(run({ min: null, max: null, none: true }), ['Riesling Fictif']);
+  assert.deepEqual(run({ min: hi, max: hi, none: true }), inRange(hi, hi, true));
+  // une plage sans « sans millésime » exclut les vins non millésimés
+  assert.ok(!run({ min: lo, max: hi, none: false }).includes('Riesling Fictif'));
+  assert.equal(vint('Riesling Fictif'), null);
+});
+
+test('millésime libre : filtre vide = aucun filtre, compteur de critères, étendue de la cave, raccourcis des statistiques', () => {
+  const { d } = fixture();
+  const items = buildItems(d, 2026);
+  assert.equal(applyFilters(items, F()).length, applyFilters(items, F({ vintage: { min: null, max: null, none: false } })).length);
+  assert.equal(activeFilterCount(emptyFilters()), 0);
+  assert.equal(activeFilterCount({ ...emptyFilters(), vintage: { min: 2000, max: null, none: false } }), 1);
+  assert.equal(activeFilterCount({ ...emptyFilters(), vintage: { min: 2000, max: 2010, none: true } }), 1, 'le millésime compte pour un seul critère');
+  const span = vintageSpan(items);
+  const all = items.map((i) => i.wine.vintage).filter((y) => y != null);
+  assert.equal(span.min, Math.min(...all));
+  assert.equal(span.max, Math.max(...all));
+  assert.deepEqual(vintageSpan([]), null);
+  assert.deepEqual(vintageFilter('2018-2021'), { min: 2018, max: 2021, none: false });
+  assert.deepEqual(vintageFilter('avant-2018'), { min: null, max: 2017, none: false });
+  assert.deepEqual(vintageFilter('2022-apres'), { min: 2022, max: null, none: false });
+  assert.deepEqual(vintageFilter('sans'), { min: null, max: null, none: true });
 });

@@ -1,6 +1,6 @@
-# Recette de la version complète (0.3.10)
+# Recette de la version complète (0.3.13)
 
-À faire sur l'ordinateur avec des données fictives (`node tools/serve.mjs`, puis http://localhost:8080). Pour repartir de zéro : F12, onglet Application, « Effacer les données du site ». La version affichée en bas de l'accueil doit être 0.3.10.
+À faire sur l'ordinateur avec des données fictives (`node tools/serve.mjs`, puis http://localhost:8080). Pour repartir de zéro : F12, onglet Application, « Effacer les données du site ». La version affichée en bas de l'accueil doit être 0.3.13.
 
 Pour tester sur la taille d'un téléphone : F12, puis l'icône « appareil mobile ». Essayer 375 × 667 (iPhone SE) et 360 × 740 (Android).
 
@@ -17,6 +17,7 @@ Pour tester sur la taille d'un téléphone : F12, puis l'icône « appareil mobi
 
 ## Ma cave, fiche, notes
 
+- [ ] **Filtre Millésime libre** (Ma cave, Filtres) : taper une année de début et/ou de fin (une seule borne suffit), ou glisser les deux curseurs ; le nombre de vins du bouton « Voir N articles » change en direct ; « Sans millésime » s'ajoute à la plage ; « Tous les millésimes » efface. Un clic sur une tranche des statistiques ouvre Ma cave avec la plage correspondante.
 - [ ] Ma cave : onglets Tous / Vins / Spiritueux, recherche texte, bouton Filtres (compteur ; pas de Cépage ni de Période pour les spiritueux), bouton Trier, regroupement par région.
 - [ ] Fiche : bouteilles par emplacement, historique des entrées (prix, lieu), photo (le titre dit « spiritueux » pour un spiritueux).
 - [ ] Fiche : le bouton du bas dit « J'ai dégusté ce vin » ou « ce spiritueux » selon la catégorie.

@@ -8,7 +8,7 @@ import { CATEGORY_TABS } from './cave.js';
 import { listRef, correctRef, resetRef } from '../referentiel.js';
 import { suggestForDish } from '../plat.js';
 import { DISHES } from '../data/referentiel.js';
-import { buildItems, emptyFilters, VINTAGE_BUCKETS } from '../query.js';
+import { buildItems, emptyFilters, VINTAGE_BUCKETS, vintageFilter } from '../query.js';
 import { formatRating, fold } from '../util.js';
 
 const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
@@ -98,7 +98,7 @@ function filtersForGroup(by, label) {
   if (by === 'grape') f.grapes = [label];
   else if (by === 'region') f.regions = [label];
   else if (by === 'type') f.types = [label.toLowerCase()];
-  else if (by === 'vintage') f.vintages = [VINTAGE_BUCKETS.find((b) => b.label === label).id];
+  else if (by === 'vintage') f.vintage = vintageFilter(VINTAGE_BUCKETS.find((b) => b.label === label).id);
   else f.q = label;
   return f;
 }

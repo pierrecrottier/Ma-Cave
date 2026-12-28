@@ -3,23 +3,38 @@ import { wineStock, wineLocations, isOffCellar, lotsOfWine } from './cellar.js';
 import { drinkStatus, averageRating } from './tasting.js';
 import { WINE_TYPES, SPIRIT_KINDS, categoryOf } from './wine.js';
 
+// Tranches de millésimes des statistiques ; un clic sur l'une d'elles ouvre Ma cave avec la plage correspondante.
 export const VINTAGE_BUCKETS = [
-  { id: 'avant-2018', label: 'Avant 2018' },
-  { id: '2018-2021', label: '2018–2021' },
-  { id: '2022-apres', label: '2022 et après' },
-  { id: 'sans', label: 'Sans millésime' },
+  { id: 'avant-2018', label: 'Avant 2018', min: null, max: 2017 },
+  { id: '2018-2021', label: '2018–2021', min: 2018, max: 2021 },
+  { id: '2022-apres', label: '2022 et après', min: 2022, max: null },
+  { id: 'sans', label: 'Sans millésime', none: true },
 ];
+
+/** Filtre « millésime » : une plage libre (bornes incluses, l'une ou l'autre peut manquer) et/ou « sans millésime ». */
+export const emptyVintageFilter = () => ({ min: null, max: null, none: false });
+export const vintageFilterActive = (v) => !!v && (v.min != null || v.max != null || v.none === true);
+export function vintageFilter(bucketId) {
+  const b = VINTAGE_BUCKETS.find((x) => x.id === bucketId);
+  return { min: b.min ?? null, max: b.max ?? null, none: b.none === true };
+}
+/** Premier et dernier millésime présents dans la liste (null s'il n'y en a aucun). */
+export function vintageSpan(items) {
+  const years = items.map((i) => i.wine.vintage).filter((y) => Number.isInteger(y));
+  return years.length ? { min: Math.min(...years), max: Math.max(...years) } : null;
+}
+function vintageMatches(v, filter) {
+  if (!vintageFilterActive(filter)) return true;
+  if (v == null) return filter.none === true;
+  if (filter.min == null && filter.max == null) return false; // « sans millésime » seul
+  const lo = filter.min != null && filter.max != null ? Math.min(filter.min, filter.max) : filter.min;
+  const hi = filter.min != null && filter.max != null ? Math.max(filter.min, filter.max) : filter.max;
+  return (lo == null || v >= lo) && (hi == null || v <= hi);
+}
 
 export const fold = (s) => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 const collator = new Intl.Collator('fr', { numeric: true, sensitivity: 'base' });
 export const typeLabel = (t) => t.charAt(0).toUpperCase() + t.slice(1);
-
-function vintageBucket(v) {
-  if (v == null) return 'sans';
-  if (v < 2018) return 'avant-2018';
-  if (v <= 2021) return '2018-2021';
-  return '2022-apres';
-}
 
 /** Une ligne par vin, avec tout ce qu'il faut pour filtrer, trier et afficher. */
 export function buildItems(data, year = new Date().getFullYear()) {
@@ -57,7 +72,7 @@ export function applyFilters(items, f) {
     if (!some(f.types, (t) => i.wine.type === t)) return false;
     if (!some(f.regions, (r) => i.wine.region === r)) return false;
     if (!some(grapesF, (g) => i.wine.grapes.some((x) => fold(x) === g))) return false;
-    if (!some(f.vintages, (v) => vintageBucket(i.wine.vintage) === v)) return false;
+    if (!vintageMatches(i.wine.vintage, f.vintage)) return false;
     if (!some(f.caves, (c) => i.caveIds.includes(c))) return false;
     if (!some(f.casiers, (c) => i.casiers.includes(c))) return false;
     if (!some(f.statuses, (s) => i.status === s)) return false;
@@ -128,9 +143,10 @@ export function queryWines(data, { filters, sort, group = 'region', year } = {})
   return groupItems(sortItems(applyFilters(items, filters), sort), group);
 }
 
-export const emptyFilters = () => ({ q: '', types: [], regions: [], grapes: [], vintages: [], caves: [], casiers: [], statuses: [], scope: 'cave', category: 'tous' });
+export const emptyFilters = () => ({ q: '', types: [], regions: [], grapes: [], vintage: emptyVintageFilter(), caves: [], casiers: [], statuses: [], scope: 'cave', category: 'tous' });
 
 /** Nombre de critères actifs (hors texte de recherche) : pour le badge du bouton Filtres. */
 export function activeFilterCount(f) {
-  return ['types', 'regions', 'grapes', 'vintages', 'caves', 'casiers', 'statuses'].filter((k) => f[k].length).length + (f.scope !== 'cave' ? 1 : 0);
+  return ['types', 'regions', 'grapes', 'caves', 'casiers', 'statuses'].filter((k) => f[k].length).length
+    + (vintageFilterActive(f.vintage) ? 1 : 0) + (f.scope !== 'cave' ? 1 : 0);
 }
