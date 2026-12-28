@@ -111,3 +111,43 @@ test('cépages importés : orthographe unifiée avec la liste connue', () => {
   const plan = buildImportPlan(emptyData(), p, { name: 0, grapes: 1 });
   assert.deepEqual(plan.items[0].wine.grapes, ['Cabernet sauvignon', 'Merlot']);
 });
+
+test('colonne « Statut » : Ma cave / Hors cave décide du stock, sans colonne c’est la quantité qui décide', () => {
+  const csv = 'Nom;Statut;Quantité;Note\n'
+    + 'A;Ma cave;3;4\n'      // en cave, 3 bouteilles, noté
+    + 'B;Ma cave;;\n'         // en cave sans quantité : 1 bouteille, avertissement
+    + 'C;Hors cave;2;3\n'     // hors cave : la quantité est ignorée, avertissement
+    + 'D;hors cave;;5\n'      // hors cave, noté
+    + 'E;En cave;2;\n'        // variante d’écriture
+    + 'F;Bu;;4\n'            // variante hors cave
+    + 'G;Peut-être;2;\n';     // inconnu : la quantité décide, avertissement
+  const parsed = parseCsv(csv);
+  const map = guessMapping(parsed.headers);
+  assert.ok(FIELDS.some((f) => f.id === 'status'));
+  assert.equal(map.status, 1);
+  const d0 = emptyData();
+  const plan = buildImportPlan(d0, parsed, map);
+  const qty = Object.fromEntries(plan.items.map((i) => [i.wine.name, i.quantity]));
+  assert.deepEqual(qty, { A: 3, B: 1, C: 0, D: 0, E: 2, F: 0, G: 2 });
+  assert.equal(plan.items.find((i) => i.wine.name === 'A').tasting.rating, 4);
+  assert.equal(plan.items.find((i) => i.wine.name === 'D').tasting.rating, 5);
+  const lines = plan.warnings.map((w) => w.line).sort();
+  assert.deepEqual(lines, [3, 4, 8], 'B (quantité par défaut), C (quantité ignorée), G (statut inconnu)');
+  const d = applyImportPlan(d0, plan, { caveId: d0.caves[0].id }, Date.UTC(2026, 5, 1));
+  assert.equal(wineStock(d, d.wines.find((w) => w.name === 'C').id), 0);
+  assert.equal(wineStock(d, d.wines.find((w) => w.name === 'B').id), 1);
+});
+
+test('sans colonne Statut : comportement inchangé (quantité vide = hors cave)', () => {
+  const plan = buildImportPlan(emptyData(), parseCsv('Nom;Quantité\nA;2\nB;\n'), { ...guessMapping(['Nom', 'Quantité']) });
+  assert.deepEqual(plan.items.map((i) => i.quantity), [2, 0]);
+  assert.equal(plan.warnings.length, 0);
+});
+
+test('millésime « NM » / « NV » / « non millésimé » accepté à l’import (sans millésime)', () => {
+  const p = parseCsv('Nom;Millésime\nA;NM\nB;nv\nC;Non millésimé\nD;2019\nE;19\n');
+  const plan = buildImportPlan(emptyData(), p, guessMapping(p.headers));
+  assert.deepEqual(plan.items.map((i) => [i.wine.name, i.wine.vintage]), [['A', null], ['B', null], ['C', null], ['D', 2019]]);
+  assert.equal(plan.rejected.length, 1);
+  assert.equal(plan.rejected[0].line, 6);
+});

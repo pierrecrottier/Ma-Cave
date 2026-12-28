@@ -1,6 +1,6 @@
 // Import CSV (Vivino ou autre) : l'utilisateur choisit les colonnes, voit un aperçu avec doublons et lignes rejetées,
 // puis valide. Les en-têtes réels de Vivino ne sont pas connus : rien n'est supposé, on ne fait que proposer.
-import { newWine, addWine, canonicalGrape } from './wine.js';
+import { newWine, addWine, canonicalGrape, parseVintage } from './wine.js';
 import { suggestionLists } from './referentiel.js';
 import { addEntry } from './cellar.js';
 import { addTasting } from './tasting.js';
@@ -15,6 +15,7 @@ export const FIELDS = [
   { id: 'country', label: 'Pays', hints: ['country', 'pays'] },
   { id: 'appellation', label: 'Appellation', hints: ['appellation', 'sub region', 'subregion'] },
   { id: 'grapes', label: 'Cépages', hints: ['grapes', 'grape', 'cepage', 'varietal'] },
+  { id: 'status', label: 'Ma cave / Hors cave', hints: ['statut', 'status', 'ma cave', 'hors cave', 'localisation'] },
   { id: 'quantity', label: 'Quantité en stock', hints: ['quantity', 'quantite', 'bottles', 'bouteilles', 'qty'] },
   { id: 'rating', label: 'Note', hints: ['your rating', 'rating', 'note', 'score'] },
   { id: 'comment', label: 'Commentaire', hints: ['review', 'comment', 'commentaire', 'notes de degustation', 'tasting note'] },
@@ -78,6 +79,15 @@ function guessType(text) {
   return { type: 'rouge', known: false };
 }
 
+/** Lit la colonne « Ma cave / Hors cave ». null = vide ou non reconnu. */
+function parseStatus(text) {
+  const t = fold(text).replace(/[-_]/g, ' ').trim();
+  if (!t) return null;
+  if (/^(hors cave|hors|bu|bue|boit|consomme|termine|epuise|vendu|non|no|0)$/.test(t)) return 'out';
+  if (/^(ma cave|en cave|cave|dans la cave|en stock|stock|oui|yes|1)$/.test(t)) return 'in';
+  return 'unknown';
+}
+
 function parseDay(text) {
   const t = String(text).trim();
   let m = t.match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -101,11 +111,8 @@ export function buildImportPlan(data, parsed, mapping) {
     if (!name) { plan.rejected.push({ line, reason: 'Le nom du vin est vide.' }); return; }
 
     const rawVintage = cell(row, 'vintage');
-    let vintage = null;
-    if (rawVintage && !/^(n\.?\s?v\.?|non millesime|sans millesime)$/i.test(fold(rawVintage))) {
-      if (!/^\d{4}$/.test(rawVintage) || Number(rawVintage) < 1000 || Number(rawVintage) > 2999) { plan.rejected.push({ line, reason: `Millésime illisible (« ${rawVintage} »).` }); return; }
-      vintage = Number(rawVintage);
-    }
+    const vintage = parseVintage(rawVintage);
+    if (Number.isNaN(vintage) || (vintage !== null && (vintage < 1000 || vintage > 2999))) { plan.rejected.push({ line, reason: `Millésime illisible (« ${rawVintage} »).` }); return; }
 
     const producer = cell(row, 'producer');
     const k = key(name, vintage, producer);
@@ -120,10 +127,20 @@ export function buildImportPlan(data, parsed, mapping) {
     }
 
     const rawQty = cell(row, 'quantity');
+    const rawStatus = cell(row, 'status');
+    const status = parseStatus(rawStatus);
     let quantity = 0;
     if (rawQty) {
       if (/^\d+$/.test(rawQty)) quantity = Number(rawQty);
       else warn(`Quantité illisible (« ${rawQty} ») : le vin est importé sans stock.`);
+    }
+    if (status === 'unknown') warn(`Statut « ${rawStatus} » non reconnu : la quantité décide (Ma cave si elle est renseignée).`);
+    else if (status === 'out') {
+      if (quantity > 0) warn('Statut « hors cave » : la quantité est ignorée.');
+      quantity = 0;
+    } else if (status === 'in' && quantity === 0 && !rawQty) {
+      quantity = 1;
+      warn('Statut « ma cave » sans quantité : 1 bouteille.');
     }
 
     let tasting = null;
