@@ -1,0 +1,84 @@
+// Statistiques de stock (jamais de valeur d'achat), carte par région et profil de goût.
+import { buildItems, VINTAGE_BUCKETS, typeLabel } from './query.js';
+import { caveStock } from './cellar.js';
+import { knownGrapes } from './grapes.js';
+import { collatorFr, fold } from './util.js';
+
+export function totals(data) {
+  const items = buildItems(data).filter((i) => i.stock > 0);
+  return { bottles: items.reduce((n, i) => n + i.stock, 0), wines: items.length, caves: data.caves.length };
+}
+
+export function stockBy(data, by) {
+  const label = { type: (w) => typeLabel(w.type), region: (w) => w.region || 'Sans région' }[by];
+  const map = new Map();
+  for (const i of buildItems(data)) if (i.stock > 0) map.set(label(i.wine), (map.get(label(i.wine)) ?? 0) + i.stock);
+  return [...map.entries()].map(([l, count]) => ({ label: l, count })).sort((a, b) => b.count - a.count || collatorFr.compare(a.label, b.label));
+}
+
+export function stockByCave(data) {
+  return data.caves.map((c) => ({ id: c.id, label: c.name, count: caveStock(data, c.id) }));
+}
+
+// Carte stylisée : une case par région viticole sur une grille (colonne, rangée), sans fond de carte.
+export const MAP_REGIONS = [
+  { region: 'Champagne', col: 2, row: 0 }, { region: 'Alsace', col: 3, row: 0 },
+  { region: 'Loire', col: 1, row: 1 }, { region: 'Bourgogne', col: 2, row: 1 }, { region: 'Jura', col: 3, row: 1 },
+  { region: 'Beaujolais', col: 2, row: 2 }, { region: 'Savoie', col: 4, row: 2 },
+  { region: 'Médoc', col: 0, row: 3 }, { region: 'Bordeaux', col: 1, row: 3 }, { region: 'Vallée du Rhône', col: 3, row: 3 },
+  { region: 'Sud-Ouest', col: 1, row: 4 }, { region: 'Languedoc', col: 2, row: 4 }, { region: 'Provence', col: 3, row: 4 },
+  { region: 'Roussillon', col: 2, row: 5 }, { region: 'Corse', col: 4, row: 5 },
+];
+
+export function regionTiles(data) {
+  const items = buildItems(data).filter((i) => i.stock > 0);
+  return MAP_REGIONS.map((t) => {
+    const here = items.filter((i) => fold(i.wine.region) === fold(t.region));
+    return { ...t, bottles: here.reduce((n, i) => n + i.stock, 0), wines: here.length };
+  });
+}
+
+export function winesInRegion(data, region) {
+  return buildItems(data).filter((i) => i.stock > 0 && fold(i.wine.region) === fold(region));
+}
+
+export function unmappedBottles(data) {
+  const mapped = new Set(MAP_REGIONS.map((t) => fold(t.region)));
+  return buildItems(data).filter((i) => i.stock > 0 && !mapped.has(fold(i.wine.region))).reduce((n, i) => n + i.stock, 0);
+}
+
+const bucketLabel = (id) => VINTAGE_BUCKETS.find((b) => b.id === id).label;
+const bucketOf = (v) => (v == null ? 'sans' : v < 2018 ? 'avant-2018' : v <= 2021 ? '2018-2021' : '2022-apres');
+
+const KEYS = {
+  grape: (w) => w.grapes,
+  region: (w) => (w.region ? [w.region] : []),
+  appellation: (w) => (w.appellation ? [w.appellation] : []),
+  type: (w) => [typeLabel(w.type)],
+  vintage: (w) => [bucketLabel(bucketOf(w.vintage))],
+  producer: (w) => (w.producer?.name ? [w.producer.name] : []),
+};
+
+/** Moyenne (des moyennes par vin) et nombre de vins notés par groupe ; groupes jamais notés. Les vins dégustés hors cave comptent. */
+export function tasteProfile(data, by) {
+  const keys = KEYS[by];
+  const items = buildItems(data);
+  const groups = new Map();
+  for (const i of items) {
+    for (const k of keys(i.wine)) {
+      if (!groups.has(k)) groups.set(k, []);
+      if (i.rating != null) groups.get(k).push(i.rating);
+    }
+  }
+  const rows = [...groups.entries()].filter(([, r]) => r.length)
+    .map(([label, r]) => ({ label, avg: r.reduce((n, x) => n + x, 0) / r.length, count: r.length }))
+    .sort((a, b) => b.avg - a.avg || b.count - a.count || collatorFr.compare(a.label, b.label));
+  let never = [];
+  if (by === 'grape') {
+    const rated = new Set(rows.map((r) => r.label));
+    never = knownGrapes(data.wines).filter((g) => !rated.has(g));
+  } else if (by !== 'vintage') {
+    never = [...groups.entries()].filter(([, r]) => r.length === 0).map(([l]) => l).sort(collatorFr.compare);
+  }
+  return { rows, never };
+}

@@ -3,7 +3,7 @@ import { mount } from './dom.js';
 import { detectPlatform } from './platform.js';
 import { createScreen, unlockScreen, listScreen, wineFormScreen } from './screens.js';
 import { backupScreen, restoreScreen, shareBackup } from './backup-screen.js';
-import { knownGrapes } from './grapes.js';
+import { knownGrapes } from '../grapes.js';
 import { createVault, unlockVault, hasVault, VaultError } from '../vault.js';
 import { createAutoLock } from '../autolock.js';
 import { newWine, addWine, updateWine, listWines } from '../wine.js';

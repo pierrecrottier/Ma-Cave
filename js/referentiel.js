@@ -1,0 +1,41 @@
+// Référentiel : valeurs d'origine embarquées + corrections de l'utilisateur (gardées chiffrées avec la cave).
+import { GRAPES_REF, APPELLATIONS_REF } from './data/referentiel.js';
+import { knownGrapes } from './grapes.js';
+import { touchSettings } from './wine.js';
+import { collatorFr } from './util.js';
+
+const KINDS = { grapes: GRAPES_REF, appellations: APPELLATIONS_REF };
+
+const overrides = (data, kind) => data.settings.referentiel?.[kind] ?? {};
+
+function names(data, kind) {
+  const base = Object.keys(KINDS[kind]);
+  const used = kind === 'grapes'
+    ? knownGrapes(data.wines)
+    : data.wines.map((w) => w.appellation).filter(Boolean);
+  return [...new Set([...base, ...used, ...Object.keys(overrides(data, kind))])].sort((a, b) => collatorFr.compare(a, b));
+}
+
+export function listRef(data, kind) {
+  const over = overrides(data, kind);
+  return names(data, kind).map((name) => {
+    const origin = KINDS[kind][name] ?? { profile: '', pairings: [] };
+    const o = over[name];
+    return o
+      ? { name, profile: o.profile, pairings: o.pairings.slice(), corrected: true }
+      : { name, profile: origin.profile, pairings: origin.pairings.slice(), corrected: false };
+  });
+}
+
+export function correctRef(data, kind, name, { profile, pairings }, now = Date.now()) {
+  const referentiel = { grapes: {}, appellations: {}, ...(data.settings.referentiel || {}) };
+  referentiel[kind] = { ...referentiel[kind], [name]: { profile: String(profile ?? '').trim(), pairings: [...pairings] } };
+  return { ...data, settings: { ...touchSettings(data.settings, now), referentiel } };
+}
+
+export function resetRef(data, kind, name, now = Date.now()) {
+  const referentiel = { grapes: {}, appellations: {}, ...(data.settings.referentiel || {}) };
+  const { [name]: _removed, ...rest } = referentiel[kind];
+  referentiel[kind] = rest;
+  return { ...data, settings: { ...touchSettings(data.settings, now), referentiel } };
+}
