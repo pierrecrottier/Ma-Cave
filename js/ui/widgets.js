@@ -18,7 +18,7 @@ export function field(label, input, hint) {
 export function topbar(title, { onBack, right } = {}) {
   return h('header', { class: 'topbar' },
     onBack
-      ? h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Retour', onClick: onBack }, icon('back'))
+      ? h('button', { class: 'icon-btn has-label', type: 'button', 'aria-label': 'Retour', onClick: onBack }, icon('back'), h('span', { class: 'back-label' }, 'Retour'))
       : h('span', { class: 'topbar-spacer' }),
     h('h1', {}, title),
     right || h('span', { class: 'topbar-spacer' }));

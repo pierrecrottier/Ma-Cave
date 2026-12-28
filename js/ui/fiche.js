@@ -5,7 +5,7 @@ import { topbar, section, pill, tabs, confirmDialog, guarded, ratingText, footer
 import { wineStock, wineLocations, lotsOfWine, movementsOfWine, cancelMovement } from '../cellar.js';
 import { drinkStatus, tastingsOfWine, averageRating, deleteTasting } from '../tasting.js';
 import { typeLabel } from '../query.js';
-import { formatDay, formatRating } from '../util.js';
+import { formatDay, formatRating, casierLabel } from '../util.js';
 
 const REASON = { bu: 'Bu', offert: 'Offert', vendu: 'Vendu', casse: 'Cassé', transfert: 'Transfert' };
 const money = (n) => `${n.toFixed(2).replace('.', ',')} €`;
@@ -24,6 +24,13 @@ function entryLine(l) {
   return h('li', { class: 'entry' }, h('strong', {}, head), h('span', { class: 'muted' }, formatDay(l.date)), h('span', { class: 'row-sub' }, bits.join(' · ')));
 }
 
+/** Bloc blanc avec son titre à l'intérieur et, à droite, un texte court (stock, nombre d'entrées). */
+function cardSection(title, aside, ...children) {
+  return h('section', { class: 'card-block' },
+    h('div', { class: 'card-head' }, h('h2', { class: 'block-title' }, title), aside ? h('span', { class: 'muted' }, aside) : null),
+    ...children);
+}
+
 function infoRow(label, value) {
   return value ? h('div', { class: 'info' }, h('dt', {}, label), h('dd', {}, value)) : null;
 }
@@ -37,22 +44,26 @@ export function ficheScreen(ctx, { wineId, tab = 'fiche' }) {
   const errors = h('p', { class: 'error', role: 'alert' });
   const refresh = () => ctx.replace('fiche', { wineId, tab });
 
+  const openPhoto = () => ctx.go('photo', { wineId });
   const photo = w.photo
-    ? h('button', { class: 'photo', type: 'button', 'aria-label': 'Photo du vin : modifier', onClick: () => ctx.go('photo', { wineId }) }, h('img', { src: w.photo, alt: `Photo de ${w.name}` }))
-    : h('button', { class: 'photo empty', type: 'button', onClick: () => ctx.go('photo', { wineId }) }, icon('camera'), h('span', {}, 'Ajouter une photo'));
+    ? h('button', { class: 'fiche-thumb', type: 'button', 'aria-label': 'Photo du vin : modifier', onClick: openPhoto }, h('img', { src: w.photo, alt: `Photo de ${w.name}` }), h('span', { class: 'thumb-badge' }, icon('camera')))
+    : h('button', { class: 'fiche-thumb empty', type: 'button', 'aria-label': 'Ajouter une photo', onClick: openPhoto }, icon('cave', 'thumb-bottle'), h('span', { class: 'thumb-badge' }, icon('camera')));
 
+  const years = w.drinkFrom || w.drinkTo ? `${w.drinkFrom ?? '…'}–${w.drinkTo ?? '…'}` : '';
+  const statusPill = pill(status);
+  if (statusPill && years) statusPill.textContent += ` · ${years}`;
   const head = h('div', { class: 'fiche-head' }, photo,
     h('div', {},
       h('h2', { class: 'fiche-name' }, w.name),
       h('p', { class: 'muted' }, [w.appellation, w.vintage ?? 'sans millésime'].filter(Boolean).join(' · ')),
-      h('p', { class: 'muted' }, typeLabel(w.type)),
-      h('div', { class: 'pills' }, pill(status), w.drinkFrom || w.drinkTo ? h('span', { class: 'muted' }, `${w.drinkFrom ?? '…'}–${w.drinkTo ?? '…'}`) : null)));
+      h('div', { class: 'pills' }, h('span', { class: 'pill type' }, typeLabel(w.type)), statusPill)));
 
-  const actions = h('div', { class: 'action-grid' },
-    h('button', { class: 'btn primary', type: 'button', onClick: () => ctx.go('entry', { wineId }) }, icon('plus'), 'Entrée'),
-    h('button', { class: 'btn', type: 'button', disabled: stock < 1, onClick: () => ctx.go('transfer', { wineId }) }, icon('transfer'), 'Transférer'),
-    h('button', { class: 'btn', type: 'button', disabled: stock < 1, onClick: () => ctx.go('out', { wineId }) }, icon('out'), 'Sortir'),
-    h('button', { class: 'btn', type: 'button', onClick: () => ctx.go('export') }, icon('share'), 'Exporter pour l’IA'));
+  const actions = h('div', { class: 'actions-block' },
+    h('div', { class: 'action-row' },
+      h('button', { class: 'btn compact', type: 'button', onClick: () => ctx.go('entry', { wineId }) }, icon('plus'), 'Entrée'),
+      h('button', { class: 'btn compact', type: 'button', disabled: stock < 1, onClick: () => ctx.go('transfer', { wineId }) }, icon('transfer'), 'Transférer'),
+      h('button', { class: 'btn compact', type: 'button', disabled: stock < 1, onClick: () => ctx.go('out', { wineId }) }, icon('out'), 'Sortir')),
+    h('button', { class: 'btn compact wide', type: 'button', onClick: () => ctx.go('export') }, icon('sparkle'), 'Exporter pour l’IA'));
 
   let body;
   if (tab === 'fiche') {
@@ -60,23 +71,22 @@ export function ficheScreen(ctx, { wineId, tab = 'fiche' }) {
     const lots = lotsOfWine(ctx.data, wineId).slice().sort((a, b) => b.date.localeCompare(a.date));
     const moves = movementsOfWine(ctx.data, wineId);
     body = h('div', {},
-      section('Informations', h('dl', { class: 'infos' },
+      cardSection('Informations', null, h('dl', { class: 'infos' },
         infoRow('Pays · région', [w.country, w.region].filter(Boolean).join(' · ')),
         infoRow('Cépages', w.grapes.join(', ')),
         infoRow('Producteur', [w.producer.name, w.producer.address].filter(Boolean).join(' — ')),
         infoRow('À boire', w.drinkFrom || w.drinkTo ? `${w.drinkFrom ?? '…'} à ${w.drinkTo ?? '…'} (inclus)` : ''))),
-      section('Où sont mes bouteilles ?',
+      cardSection('Où sont mes bouteilles ?', locations.length ? `${stock} en stock` : '',
         locations.length
-          ? [h('p', { class: 'muted' }, `${stock} en stock`),
-            h('ul', { class: 'plain' }, locations.map((l) => h('li', { class: 'loc' },
-              h('span', {}, h('strong', {}, l.caveName), h('span', { class: 'row-sub' }, `Casier ${l.casier}${l.rangee ? ` · rangée ${l.rangee}` : ''} · ${String(data_size(ctx.data, l.lotId)).replace('.', ',')} cl`)),
-              h('strong', {}, `× ${l.qty}`))))]
+          ? h('ul', { class: 'plain' }, locations.map((l) => h('li', { class: 'loc' },
+            icon('pin', 'loc-pin'),
+            h('div', { class: 'loc-text' }, h('strong', {}, l.caveName), h('span', { class: 'row-sub' }, [casierLabel(l.casier, l.rangee), `${String(data_size(ctx.data, l.lotId)).replace('.', ',')} cl`].filter(Boolean).join(' · '))),
+            h('strong', {}, `× ${l.qty}`))))
           : h('p', { class: 'muted' }, lots.length ? 'Plus aucune bouteille en cave.' : 'Ce vin n’est pas dans votre cave : seules vos notes sont gardées.')),
-      lots.length ? section('Historique des entrées',
-        h('p', { class: 'muted' }, `${lots.length} entrée${lots.length > 1 ? 's' : ''} en tout`),
+      lots.length ? cardSection('Historique des entrées', `${lots.length} entrée${lots.length > 1 ? 's' : ''} en tout`,
         h('ul', { class: 'plain' }, lots.map(entryLine)),
         h('p', { class: 'field-hint' }, 'Ces informations restent dans l’appli. Elles ne figurent jamais dans l’export pour l’IA.')) : null,
-      moves.length ? section('Sorties et transferts', h('ul', { class: 'plain' }, moves.map((m) => h('li', { class: `entry${m.cancelled ? ' cancelled' : ''}` },
+      moves.length ? cardSection('Sorties et transferts', null, h('ul', { class: 'plain' }, moves.map((m) => h('li', { class: `entry${m.cancelled ? ' cancelled' : ''}` },
         h('strong', {}, `${REASON[m.reason]} · ${m.qty} bouteille${m.qty > 1 ? 's' : ''}${m.cancelled ? ' (annulé)' : ''}`),
         h('span', { class: 'muted' }, formatDay(m.date)),
         m.cancelled ? null : h('button', { class: 'btn small', type: 'button', onClick: async () => {
@@ -104,7 +114,8 @@ export function ficheScreen(ctx, { wineId, tab = 'fiche' }) {
     topbar('Fiche du vin', { onBack: ctx.back, right: h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Modifier la fiche', onClick: () => ctx.go('editwine', { wineId }) }, icon('edit')) }),
     head, actions, errors,
     tabs([{ value: 'fiche', label: 'Fiche' }, { value: 'notes', label: 'Mes notes' }], tab, (t) => ctx.replace('fiche', { wineId, tab: t })),
-    body, footer());
+    body, footer(),
+    tab === 'fiche' ? h('div', { class: 'fiche-bar' }, h('button', { class: 'btn primary wide', type: 'button', onClick: () => ctx.go('tasting', { wineId }) }, icon('glass'), 'J’ai dégusté ce vin')) : null);
 }
 
 function data_size(data, lotId) {

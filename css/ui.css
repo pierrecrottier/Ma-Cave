@@ -266,3 +266,84 @@ li.bar-row { grid-template-columns: minmax(80px, 1.2fr) 2fr auto; }
 .pct-98 { width: 98%; }
 .pct-99 { width: 99%; }
 .pct-100 { width: 100%; }
+
+/* ----- fiche du vin (comme la maquette C2) ----- */
+.fiche-thumb { position: relative; width: 98px; height: 112px; border: 0; border-radius: 14px; background: #F2E1E5; padding: 0; flex: none; display: flex; align-items: center; justify-content: center; }
+.fiche-thumb img { width: 100%; height: 100%; object-fit: cover; border-radius: 14px; }
+.fiche-thumb .thumb-bottle { width: 40px; height: 56px; color: var(--acc); fill: var(--acc); }
+.thumb-badge { position: absolute; right: 6px; bottom: 6px; width: 30px; height: 30px; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; color: var(--acc); }
+.thumb-badge .icon { width: 16px; height: 16px; }
+.pill.type { background: #F2E1E5; color: var(--acc); }
+.actions-block { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
+.action-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.btn.compact { min-height: 44px; padding: 0 8px; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.btn.compact .icon { width: 16px; height: 16px; }
+.btn.wide { width: 100%; }
+.card-block { background: #fff; border: 1px solid var(--line); border-radius: var(--r-card); padding: 12px 14px; margin-top: 12px; }
+.card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.card-block .block-title { font-size: 18px; margin: 0; }
+.card-block .loc, .card-block .entry { border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 10px 0; background: none; }
+.card-block .info:last-child { border-bottom: 0; }
+.loc { gap: 10px; }
+.loc-pin { width: 20px; height: 20px; color: var(--acc); flex: none; }
+.loc-text { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fiche-bar { position: sticky; bottom: 0; margin: 16px -16px -32px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line); z-index: 3; }
+.fiche-bar .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.back-label { display: none; font-size: 17px; }
+body:not([data-platform="android"]) .icon-btn.has-label { display: inline-flex; align-items: center; gap: 0; font-size: 17px; justify-self: start; }
+body:not([data-platform="android"]) .icon-btn.has-label .icon { width: 22px; height: 22px; }
+body:not([data-platform="android"]) .icon-btn.has-label .back-label { display: inline; }
+body:not([data-platform="android"]) .topbar { grid-template-columns: 1fr auto 1fr; }
+body:not([data-platform="android"]) .topbar > :last-child { justify-self: end; }
+.card-head .muted { font-size: 13px; white-space: nowrap; }
+.card-head .block-title { flex: 1; min-width: 0; }
+
+.filter-btn { flex: none; min-height: 52px; padding: 0 14px; gap: 8px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--r-field); border-width: 1.5px; background: #fff; }
+.filter-btn.on { border-color: var(--acc); background: var(--acc-soft); }
+.count-pill { min-width: 22px; height: 22px; border-radius: 11px; background: var(--acc); color: #fff; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; padding: 0 6px; }
+
+/* ----- passe esthétique : alignements et espacements réguliers ----- */
+/* titres : jamais collés au bouton Retour */
+.topbar h1 { font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+body:not([data-platform="android"]) .topbar { grid-template-columns: minmax(88px, 1fr) minmax(0, auto) minmax(88px, 1fr); }
+/* blocs vides : pas d'espace fantôme entre deux champs */
+.stack > p:empty, .stack > div:empty, .stack > span:empty, .field > p:empty, .field > div:empty { display: none; }
+/* champ de recherche : cadre de focus net, aligné sur le champ */
+.searchbox input:focus-visible { outline: none; }
+.searchbox:focus-within { border-color: var(--acc); box-shadow: 0 0 0 3px rgb(122 31 53 / 22%); }
+/* cases à cocher : taille fixe, alignées avec leur texte */
+label.check { display: flex; align-items: center; gap: 12px; min-height: 48px; }
+input[type="checkbox"] { width: 24px; height: 24px; margin: 0; flex: none; accent-color: var(--acc); }
+/* champs fichier */
+input[type="file"] { font: inherit; width: 100%; box-sizing: border-box; min-height: 52px; padding: 8px 12px; background: #fff; border: 1.5px solid var(--field); border-radius: var(--r-field); color: var(--muted); }
+input[type="file"]::file-selector-button { font: inherit; font-weight: 600; color: var(--acc); background: var(--acc-soft); border: 0; border-radius: 10px; padding: 8px 14px; margin-right: 12px; }
+/* pastilles longues : retour à la ligne propre */
+.chips .chip { max-width: 100%; text-align: left; white-space: normal; border-radius: 22px; }
+/* lignes cliquables avec une flèche : texte à gauche, flèche à droite */
+.row:has(> .row-main) { flex-direction: row; align-items: center; gap: 12px; }
+.row > .icon { width: 20px; height: 20px; color: var(--muted); flex: none; }
+/* Mes caves : nom en haut, deux boutons de même largeur dessous */
+.cave-row { flex-direction: column; align-items: stretch; gap: 10px; }
+.cave-row .inline-actions { display: flex; gap: 8px; }
+.cave-row .inline-actions .btn { flex: 1; }
+/* cadre « Où ranger les bouteilles ? » : le titre ne chevauche plus la bordure */
+fieldset.card > legend { float: left; width: 100%; padding: 0; margin: 0 0 8px; }
+fieldset.card > legend + * { clear: both; }
+/* statistiques : respiration sous la carte du total */
+.card + .chips, .totals { margin-bottom: 4px; }
+.screen > .card + .chips { margin-top: 14px; }
+
+/* accueil : gros boutons avec pastille et flèche */
+.tile.primary .tile-icon { background: rgb(255 255 255 / 18%); color: #fff; }
+.tile-chevron { width: 20px; height: 20px; margin-left: auto; opacity: .75; flex: none; }
+/* rappel de sauvegarde : petite fenêtre centrée */
+dialog.sheet.center { margin: auto; width: calc(100% - 40px); max-width: 340px; border-radius: 24px; }
+dialog.sheet.center .sheet-head { display: none; }
+dialog.sheet.center .sheet-body { padding: 24px 20px 12px; max-height: none; }
+.popup { display: flex; flex-direction: column; align-items: stretch; gap: 14px; text-align: left; }
+.popup .popup-icon { margin: 0; }
+.popup-title { font-size: 22px; margin: 0; }
+.popup p { margin: 0; }
+.popup .btn.link { align-self: center; border: 0; text-decoration: none; }
+.tile { padding: 0 16px; gap: 12px; font-size: 17px; }
+.tile > span:not(.tile-icon) { flex: 1; min-width: 0; white-space: nowrap; }

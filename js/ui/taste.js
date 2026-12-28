@@ -8,7 +8,7 @@ import { addWine, newWine } from '../wine.js';
 import { removeBottles, wineLocations, wineStock } from '../cellar.js';
 import { knownGrapes } from '../grapes.js';
 import { buildItems, fold, facetValues, sortItems } from '../query.js';
-import { localDay, formatDay } from '../util.js';
+import { localDay, formatDay, casierLabel } from '../util.js';
 
 const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
 
@@ -49,7 +49,7 @@ export function tastingScreen(ctx, { wineId, tastingId = null }) {
   const comment = h('textarea', { rows: '4', placeholder: 'Nez, bouche, finale, avec quoi vous l’avez bu…', 'aria-label': 'Commentaire' }, existing?.comment ?? '');
   const errors = h('p', { class: 'error', role: 'alert' });
   const out = h('input', { type: 'checkbox', id: 'out', checked: false });
-  const where = locations.length > 1 ? chipGroup({ options: locations.map((l) => ({ value: l.placementId, label: `${l.caveName} · ${l.casier} · × ${l.qty}` })), value: locations[0].placementId, label: 'Emplacement de la bouteille' }) : null;
+  const where = locations.length > 1 ? chipGroup({ options: locations.map((l) => ({ value: l.placementId, label: [l.caveName, casierLabel(l.casier, l.rangee), `× ${l.qty}`].filter(Boolean).join(' · ') })), value: locations[0].placementId, label: 'Emplacement de la bouteille' }) : null;
   const outText = h('span', {});
   const showOut = () => { outText.textContent = `Sortir une bouteille de ma cave${out.checked ? ` (il en restera ${stock - 1})` : ''}`; };
   out.addEventListener('change', showOut);
@@ -57,7 +57,7 @@ export function tastingScreen(ctx, { wineId, tastingId = null }) {
   const submit = h('button', { class: 'btn primary', type: 'submit' }, existing ? 'Enregistrer les changements' : 'Enregistrer la dégustation');
   return h('main', { class: 'screen' }, topbar(existing ? 'Modifier la note' : 'Dégustation', { onBack: ctx.back }),
     h('div', { class: 'wine-head' }, h('h2', { class: 'fiche-name' }, w.name), h('p', { class: 'muted' }, [wineSub(w), w.type].join(' · ')),
-      h('p', { class: 'muted' }, stock > 0 ? `${stock} en stock` : 'Hors cave')),
+      h('p', { class: 'muted' }, stock > 0 ? [`${stock} en stock`, ...(locations.length === 1 ? [locations[0].caveName, casierLabel(locations[0].casier, locations[0].rangee)] : locations.length > 1 ? [`${locations.length} emplacements`] : [])].filter(Boolean).join(' · ') : 'Hors cave')),
     h('form', { class: 'stack', onSubmit: async (e) => {
       e.preventDefault();
       await busy(submit, 'Enregistrement…', () => guarded(errors, async () => {

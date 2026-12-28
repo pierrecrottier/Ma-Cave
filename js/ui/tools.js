@@ -199,7 +199,7 @@ export function importScreen(ctx) {
       go, h('button', { class: 'btn link', type: 'button', onClick: drawMapping }, 'Modifier les colonnes'));
   }
 
-  return h('main', { class: 'screen' }, topbar('Importer un fichier CSV', { onBack: ctx.back }),
+  return h('main', { class: 'screen' }, topbar('Importer un CSV', { onBack: ctx.back }),
     h('p', { class: 'lead' }, 'Choisissez votre export (par exemple celui de Vivino). Le fichier est lu sur cet appareil, rien n’est envoyé.'),
     field('Fichier CSV', file), body, errors, footer());
 }

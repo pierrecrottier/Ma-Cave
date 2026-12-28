@@ -2,11 +2,11 @@
 import { h } from './dom.js';
 import { topbar, field, chipGroup, stepper, guarded, footer, wineSub, emptyState } from './widgets.js';
 import { wineLocations, wineStock, removeBottles, transfer, casiersOfCave, casierContents } from '../cellar.js';
-import { localDay } from '../util.js';
+import { localDay, casierLabel } from '../util.js';
 
 const REASONS = [{ value: 'bu', label: 'Bu' }, { value: 'offert', label: 'Offert' }, { value: 'vendu', label: 'Vendu' }, { value: 'casse', label: 'Cassé' }];
 
-const locLabel = (l) => `${l.caveName} · casier ${l.casier}${l.rangee ? ` · rangée ${l.rangee}` : ''} · × ${l.qty}`;
+const locLabel = (l) => [l.caveName, casierLabel(l.casier, l.rangee), `× ${l.qty}`].filter(Boolean).join(' · ');
 const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
 
 function header(ctx, w) {

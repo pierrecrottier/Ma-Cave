@@ -69,7 +69,7 @@ export function statsScreen(ctx) {
           h('button', { class: 'btn', type: 'button', onClick: () => { ctx.view.cave.filters = { ...emptyFilters(), regions: [v.region] }; ctx.tab('cave'); } }, 'Voir dans Ma cave')]
         : h('p', { class: 'muted' }, 'Aucune bouteille dans cette région.')) : null);
   }
-  return h('main', { class: 'screen' }, topbar('Statistiques et carte', { onBack: ctx.back }),
+  return h('main', { class: 'screen' }, topbar('Stats et carte', { onBack: ctx.back }),
     tabs([{ value: 'repartition', label: 'Répartition' }, { value: 'carte', label: 'Carte' }], v.tab, (tab) => { v.tab = tab; redraw(); }),
     h('div', { class: 'card totals' }, h('strong', { class: 'big' }, String(t.bottles)), h('span', {}, `${t.bottles > 1 ? 'bouteilles' : 'bouteille'} · ${plural(t.wines, 'vin')} · ${plural(t.caves, 'cave')}`)),
     body, footer());

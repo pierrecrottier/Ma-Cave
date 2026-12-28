@@ -1,6 +1,7 @@
 // Écrans de sauvegarde et de restauration, et envoi du fichier (feuille de partage ou téléchargement).
 import { h, busy } from './dom.js';
 import { VERSION } from '../version.js';
+import { topbar } from './widgets.js';
 
 /** Envoie le fichier par la feuille de partage du téléphone si possible, sinon le télécharge. */
 export async function shareBackup(fileName, text) {
@@ -28,9 +29,7 @@ function formatDate(ts) {
 }
 
 function backHeader(title, onBack) {
-  return h('header', { class: 'topbar' },
-    h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Retour', onClick: onBack }, '‹'),
-    h('h1', {}, title), h('span', { class: 'topbar-spacer' }));
+  return topbar(title, { onBack });
 }
 
 /** Panneau de restauration : fichier + mot de passe de la sauvegarde. */

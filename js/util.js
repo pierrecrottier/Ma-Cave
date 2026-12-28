@@ -18,3 +18,20 @@ export function formatDay(iso) {
 export function formatRating(n) {
   return String(Number.isInteger(n) ? n : Math.round(n * 10) / 10).replace('.', ',');
 }
+
+/** Texte d'un emplacement : « Casier B2 · rangée 2 ». Le mot « Casier » n'est pas répété s'il est déjà dans le nom. */
+export function casierLabel(casier, rangee) {
+  const c = String(casier ?? '').trim();
+  const r = String(rangee ?? '').trim();
+  const named = c ? (/^casier\b/i.test(c) ? c : `Casier ${c}`) : '';
+  if (named && r) return `${named} · rangée ${r}`;
+  return named || (r ? `Rangée ${r}` : '');
+}
+
+/** « aujourd’hui », « hier » ou « il y a N jours » : pour dire depuis quand date une sauvegarde. */
+export function sinceLabel(ts, now = Date.now()) {
+  const days = Math.max(0, Math.floor((now - ts) / (24 * 3600 * 1000)));
+  if (days === 0) return 'aujourd’hui';
+  if (days === 1) return 'hier';
+  return `il y a ${days} jours`;
+}
