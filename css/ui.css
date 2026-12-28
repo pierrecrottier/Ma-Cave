@@ -355,3 +355,10 @@ dialog.sheet.center .sheet-body { padding: 24px 20px 12px; max-height: none; }
 /* spiritueux */
 [hidden] { display: none !important; }
 .row.wine.spirit { border-left-color: #2F6F73; }
+
+/* choix de fichier : nom complet affiché sous le bouton */
+.file-picker { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.file-name { font-size: 14px; color: var(--muted); overflow-wrap: anywhere; word-break: break-word; }
+/* cartes : un seul espacement entre paragraphes */
+.card.stack { gap: 12px; }
+.card.stack > p { margin: 0; }

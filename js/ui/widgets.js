@@ -51,6 +51,16 @@ export function chipGroup({ options, value, multi = false, onChange = () => {}, 
   return { element: box, get: () => (multi ? [...current] : current), set(v) { current = multi ? new Set(v) : v; draw(); } };
 }
 
+/** Choix de fichier : bouton + nom du fichier affiché en entier dessous (le champ natif le coupe). `input` garde l'id et reste lisible par les lecteurs d'écran. */
+export function filePicker({ id, accept, label = 'Choisir un fichier' }) {
+  const none = 'Aucun fichier choisi';
+  const input = h('input', { type: 'file', id, accept, class: 'sr-only' });
+  const name = h('span', { class: 'file-name', role: 'status' }, none);
+  const button = h('button', { class: 'btn compact', type: 'button', onClick: () => input.click() }, label);
+  input.addEventListener('change', () => { name.textContent = input.files[0] ? input.files[0].name : none; });
+  return { input, element: h('div', { class: 'file-picker' }, input, button, name) };
+}
+
 /** Quantité avec boutons − et +. */
 export function stepper({ value, min = 1, max = 999, label, onChange = () => {} }) {
   let n = value;

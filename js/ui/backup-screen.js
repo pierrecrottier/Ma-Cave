@@ -1,7 +1,7 @@
 // Écrans de sauvegarde et de restauration, et envoi du fichier (feuille de partage ou téléchargement).
 import { h, busy } from './dom.js';
 import { VERSION } from '../version.js';
-import { topbar } from './widgets.js';
+import { topbar, filePicker } from './widgets.js';
 
 /** Envoie le fichier par la feuille de partage du téléphone si possible, sinon le télécharge. */
 export async function shareBackup(fileName, text) {
@@ -34,7 +34,8 @@ function backHeader(title, onBack) {
 
 /** Panneau de restauration : fichier + mot de passe de la sauvegarde. */
 function restorePanel({ onRestore, replacing }) {
-  const file = h('input', { type: 'file', id: 'r-file', accept: '.json,application/json' });
+  const picker = filePicker({ id: 'r-file', accept: '.json,application/json' });
+  const file = picker.input;
   const pw = h('input', { type: 'password', id: 'r-pw', autocomplete: 'off' });
   const error = h('p', { class: 'error', role: 'alert' });
   const submit = h('button', { class: 'btn', type: 'submit' }, 'Restaurer');
@@ -47,7 +48,7 @@ function restorePanel({ onRestore, replacing }) {
       try { await onRestore(await file.files[0].text(), pw.value); } catch (err) { error.textContent = err.message; }
     });
   } },
-  h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Fichier de sauvegarde'), file),
+  h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Fichier de sauvegarde'), picker.element),
   h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Mot de passe de la sauvegarde'), pw,
     h('span', { class: 'field-hint' }, 'C’est le mot de passe qui était en vigueur au moment de la sauvegarde.')),
   error, submit);

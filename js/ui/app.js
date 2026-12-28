@@ -15,6 +15,7 @@ import { wishesScreen, statsScreen, profileScreen, referentielScreen, dishScreen
 import { createVault, unlockVault, hasVault, VaultError } from '../vault.js';
 import { createAutoLock } from '../autolock.js';
 import { touchSettings } from '../wine.js';
+import { createNavigator } from '../nav.js';
 import { emptyData, loadData } from '../model.js';
 import { restoreBackup, backupAndMark, needsBackupReminder, BackupError } from '../backup.js';
 
@@ -36,7 +37,7 @@ export async function startApp(root, { storage, onCreated = () => {}, now = () =
   document.body.dataset.platform = detectPlatform(navigator.userAgent, navigator.maxTouchPoints);
 
   let vault = null;
-  let stack = [];
+  const nav = createNavigator({ history, render: (scrollTo) => render(scrollTo) });
   let session = {};
   let view = freshView();
   let writes = Promise.resolve();
@@ -51,7 +52,7 @@ export async function startApp(root, { storage, onCreated = () => {}, now = () =
 
   function lock(notice = '') {
     if (vault) vault.lock();
-    vault = null; stack = []; session = {}; view = freshView();
+    vault = null; nav.clear(); session = {}; view = freshView();
     document.querySelectorAll('dialog').forEach((d) => { d.close(); d.remove(); });
     showUnlock(notice);
   }
@@ -90,16 +91,11 @@ export async function startApp(root, { storage, onCreated = () => {}, now = () =
       writes = run.catch(() => {});
       return run;
     },
-    go(name, params = {}) { stack.push({ name, params }); history.pushState({ n: stack.length }, ''); render(); },
-    back() { if (stack.length > 1) { stack.pop(); render(); } else ctx.tab('home'); },
-    replace(name, params) {
-      const top = stack.at(-1);
-      const y = window.scrollY;
-      stack[stack.length - 1] = { name, params: params ?? (top.name === name ? top.params : {}) };
-      render(top.name === name ? y : 0);
-    },
-    tab(name) { stack = [{ name, params: {} }]; render(); },
-    reset(name, params = {}) { stack = [{ name: 'home', params: {} }, { name, params }]; render(); },
+    go: (name, params = {}) => nav.go(name, params),
+    back: () => nav.back(),
+    replace: (name, params) => nav.replace(name, params),
+    tab: (name) => nav.tab(name),
+    reset: (name, params = {}) => nav.reset(name, params),
     lock: () => lock(),
     async changePassword(oldPassword, newPassword) {
       try {
@@ -109,10 +105,10 @@ export async function startApp(root, { storage, onCreated = () => {}, now = () =
     },
   };
 
-  window.addEventListener('popstate', () => {
-    document.querySelectorAll('dialog[open]').forEach((d) => d.close());
-    if (vault && stack.length > 1) { stack.pop(); render(); }
-  });
+  window.addEventListener('popstate', () => nav.onPopState({
+    dialogsOpen: () => document.querySelector('dialog[open]') !== null,
+    closeDialogs: () => document.querySelectorAll('dialog[open]').forEach((d) => d.close()),
+  }));
 
   const ROUTES = {
     home: homeScreen, cave: caveScreen, notations: notationsScreen,
@@ -143,13 +139,13 @@ export async function startApp(root, { storage, onCreated = () => {}, now = () =
   }
 
   function render(scrollTo = 0) {
-    const { name, params } = stack.at(-1);
+    const { name, params } = nav.top();
     let screen;
     try {
       screen = ROUTES[name](ctx, params ?? {});
     } catch (e) {
       console.error(e);
-      stack = [{ name: 'home', params: {} }];
+      nav.stack.splice(0, nav.stack.length, { name: 'home', params: {} });
       screen = ROUTES.home(ctx, {});
     }
     mount(root, screen, MAIN.has(name) ? tabBar(name) : null);

@@ -1,5 +1,5 @@
 // Service worker : met le code en cache pour l'ouverture hors connexion. Aucune requête externe.
-const VERSION = '0.3.3';
+const VERSION = '0.3.4';
 const CACHE = `ma-cave-${VERSION}`;
 const FILES = [
   './',
@@ -12,6 +12,7 @@ const FILES = [
   'assets/fonts/Inter-latin.woff2',
   'js/main.js',
   'js/version.js',
+  'js/nav.js',
   'js/crypto.js',
   'js/vault.js',
   'js/storage.js',

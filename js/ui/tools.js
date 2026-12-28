@@ -1,7 +1,7 @@
 // Outils : export pour l'IA (C3), photo (C7), mes caves, changement de mot de passe, import CSV.
 import { h, fill, busy } from './dom.js';
 import { icon } from './icons.js';
-import { topbar, field, chipGroup, guarded, footer, section, confirmDialog, promptDialog, emptyState } from './widgets.js';
+import { topbar, field, chipGroup, guarded, footer, section, confirmDialog, promptDialog, emptyState, filePicker } from './widgets.js';
 import { exportForAI, FORBIDDEN_NOTICE } from '../ai-export.js';
 import { resizeImage } from '../photo.js';
 import { updateWine } from '../wine.js';
@@ -145,7 +145,8 @@ export function importScreen(ctx) {
   const state = { parsed: null, mapping: null };
   const body = h('div', { class: 'stack' });
   const errors = h('p', { class: 'error', role: 'alert' });
-  const file = h('input', { type: 'file', accept: '.csv,text/csv,text/plain', id: 'csv-file' });
+  const picker = filePicker({ id: 'csv-file', accept: '.csv,text/csv,text/plain' });
+  const file = picker.input;
 
   file.addEventListener('change', async () => {
     errors.textContent = '';
@@ -201,5 +202,5 @@ export function importScreen(ctx) {
 
   return h('main', { class: 'screen' }, topbar('Importer un CSV', { onBack: ctx.back }),
     h('p', { class: 'lead' }, 'Choisissez votre export (par exemple celui de Vivino). Le fichier est lu sur cet appareil, rien n’est envoyé.'),
-    field('Fichier CSV', file), body, errors, footer());
+    h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Fichier CSV'), picker.element), body, errors, footer());
 }
