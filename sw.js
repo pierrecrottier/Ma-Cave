@@ -14,6 +14,8 @@ const FILES = [
   'js/storage.js',
   'js/storage-idb.js',
   'js/autolock.js',
+  'js/model.js',
+  'js/cellar.js',
   'js/wine.js',
   'js/backup.js',
   'js/ui/app.js',

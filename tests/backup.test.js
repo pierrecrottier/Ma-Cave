@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createMemoryStorage } from '../js/storage.js';
 import { createVault, unlockVault } from '../js/vault.js';
-import { emptyData, newWine, addWine } from '../js/wine.js';
+import { emptyData } from '../js/model.js';
+import { newWine, addWine } from '../js/wine.js';
 import {
   backupFileName, serializeBackup, parseBackup, restoreBackup, needsBackupReminder, markBackedUp, BackupError,
 } from '../js/backup.js';

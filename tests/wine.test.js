@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { emptyData } from '../js/model.js';
 import {
-  WINE_TYPES, emptyData, newWine, validateWine, addWine, updateWine, listWines, canonicalGrape,
+  WINE_TYPES, newWine, validateWine, addWine, updateWine, listWines, canonicalGrape,
 } from '../js/wine.js';
 
 const base = () => newWine({ name: 'Château Fictif', type: 'rouge', vintage: 2018 });
@@ -84,34 +85,10 @@ test('listWines trie par nom (ordre français)', () => {
   assert.deepEqual(listWines(d).map((w) => w.name), ['Alpha', 'Éclat', 'Zinfandel']);
 });
 
-test('emptyData', () => {
-  assert.deepEqual(emptyData(), { schemaVersion: 1, wines: [], settings: { lastBackupAt: null, lastChangeAt: null, firstUnsavedChangeAt: null } });
-});
-
 test('firstUnsavedChangeAt garde la plus ancienne modification non sauvegardée', () => {
   const w = base();
   let d = addWine(emptyData(), w, 100);
   d = updateWine(d, w.id, { region: 'Rhône' }, 200);
   assert.equal(d.settings.firstUnsavedChangeAt, 100);
   assert.equal(d.settings.lastChangeAt, 200);
-});
-
-import { validateData } from '../js/wine.js';
-
-test('validateData accepte une cave valide et vide', () => {
-  assert.deepEqual(validateData(emptyData()), []);
-  assert.deepEqual(validateData(addWine(emptyData(), newWine({ name: 'x', type: 'rouge' }), 1)), []);
-});
-
-test('validateData refuse les contenus mal formés', () => {
-  const bons = addWine(emptyData(), newWine({ name: 'x', type: 'rouge' }), 1);
-  for (const bad of [
-    null, 'texte', [], {}, { schemaVersion: 2, wines: [], settings: {} },
-    { schemaVersion: 1, wines: 'x', settings: {} },
-    { schemaVersion: 1, wines: [], settings: null },
-    { ...bons, wines: [{ ...bons.wines[0], grapes: 'Merlot' }] },
-    { ...bons, wines: [{ ...bons.wines[0], name: 42 }] },
-    { ...bons, wines: [{ ...bons.wines[0], producer: null }] },
-    { ...bons, wines: [null] },
-  ]) assert.ok(validateData(bad).length > 0, JSON.stringify(bad));
 });

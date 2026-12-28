@@ -1,6 +1,6 @@
 // Sauvegarde chiffrée : fichier JSON contenant l'enregistrement chiffré du coffre, rien en clair.
 import { openRecord, adoptRecord, FORMAT } from './vault.js';
-import { validateData } from './wine.js';
+import { loadData } from './model.js';
 
 export const REMINDER_DAYS = 7;
 
@@ -55,7 +55,7 @@ export function parseBackup(text) {
 export async function restoreBackup(storage, text, password) {
   const record = parseBackup(text);
   const { dataKey, data } = await openRecord(record, password);
-  if (validateData(data).length) {
+  if (loadData(data).errors.length) {
     throw new BackupError('INVALID_CONTENT', 'Le contenu de cette sauvegarde est inattendu : elle n\u2019a pas été restaurée et votre cave actuelle est intacte.');
   }
   const current = await storage.read();

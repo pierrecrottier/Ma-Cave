@@ -6,7 +6,8 @@ import { backupScreen, restoreScreen, shareBackup } from './backup-screen.js';
 import { knownGrapes } from './grapes.js';
 import { createVault, unlockVault, hasVault, VaultError } from '../vault.js';
 import { createAutoLock } from '../autolock.js';
-import { emptyData, newWine, addWine, updateWine, listWines, validateData } from '../wine.js';
+import { newWine, addWine, updateWine, listWines } from '../wine.js';
+import { emptyData, loadData } from '../model.js';
 import { restoreBackup, backupAndMark, needsBackupReminder, BackupError } from '../backup.js';
 
 const ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'touchstart', 'scroll', 'input'];
@@ -75,10 +76,12 @@ export async function startApp(root, { storage, onCreated = () => {}, now = () =
       onUnlock: async (password) => {
         try {
           const v = await unlockVault(storage, password);
-          if (validateData(v.data).length) {
+          const loaded = loadData(v.data);
+          if (loaded.errors.length) {
             v.lock();
             throw new BackupError('INVALID_CONTENT', 'Les données de cette cave ne sont pas lisibles par cette version de l\u2019appli. Rien n\u2019a été modifié.');
           }
+          if (loaded.migrated) await v.save(loaded.data);
           opened(v);
         } catch (e) { throw friendly(e); }
       },

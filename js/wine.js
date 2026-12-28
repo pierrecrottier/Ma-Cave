@@ -4,10 +4,6 @@ export const WINE_TYPES = [
   'rosé', 'rosé moelleux', 'rosé effervescent',
 ];
 
-export function emptyData() {
-  return { schemaVersion: 1, wines: [], settings: { lastBackupAt: null, lastChangeAt: null, firstUnsavedChangeAt: null } };
-}
-
 const fold = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 
 /** Orthographe unifiée d'un cépage : celle déjà connue si elle existe, sinon première lettre en majuscule. */
@@ -70,7 +66,7 @@ export function validateWine(w) {
   return errors;
 }
 
-function touched(settings, now) {
+export function touchSettings(settings, now) {
   return { ...settings, lastChangeAt: now, firstUnsavedChangeAt: settings.firstUnsavedChangeAt ?? now };
 }
 
@@ -81,7 +77,7 @@ export function addWine(data, wine, now = Date.now()) {
   return {
     ...data,
     wines: [...data.wines, w],
-    settings: touched(data.settings, now),
+    settings: touchSettings(data.settings, now),
   };
 }
 
@@ -93,26 +89,9 @@ export function updateWine(data, id, changes, now = Date.now()) {
   if (errors.length) throw new Error(errors.join(' '));
   const wines = data.wines.slice();
   wines[index] = w;
-  return { ...data, wines, settings: touched(data.settings, now) };
+  return { ...data, wines, settings: touchSettings(data.settings, now) };
 }
 
 export function listWines(data) {
   return data.wines.slice().sort((a, b) => a.name.localeCompare(b.name, 'fr'));
-}
-
-/** Vérifie la forme d'un contenu déchiffré avant de le charger ou de remplacer la cave. */
-export function validateData(data) {
-  const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
-  if (!isObj(data)) return ['Le contenu de la cave est illisible.'];
-  const errors = [];
-  if (data.schemaVersion !== 1) errors.push('Cette cave vient d\u2019une autre version de l\u2019appli.');
-  if (!Array.isArray(data.wines)) errors.push('La liste des vins est illisible.');
-  if (!isObj(data.settings)) errors.push('Les réglages sont illisibles.');
-  if (errors.length) return errors;
-  data.wines.forEach((w, i) => {
-    const ok = isObj(w) && typeof w.id === 'string' && typeof w.name === 'string' && isObj(w.producer)
-      && Array.isArray(w.grapes) && w.grapes.every((g) => typeof g === 'string');
-    if (!ok || validateWine(w).length) errors.push(`La fiche n°${i + 1} est illisible.`);
-  });
-  return errors;
 }
