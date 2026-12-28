@@ -1,0 +1,4 @@
+Polices embarquées dans l'application (aucune requête vers l'extérieur) :
+- Fraunces (variable : graisse 400-700 et taille optique), Inter (variable : graisse 400-700).
+- Jeu de caractères « latin » uniquement (français compris), format woff2.
+- Source : Google Fonts. Licence : SIL Open Font License 1.1 (utilisation et redistribution libres).

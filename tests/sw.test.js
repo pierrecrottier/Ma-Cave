@@ -56,3 +56,20 @@ test('le nom du cache suit le numéro de version', () => {
 test('le service worker ne contacte aucun autre domaine', () => {
   assert.doesNotMatch(read('sw.js'), /https?:\/\//);
 });
+
+test('polices : chaque fichier cité par le CSS existe, est un woff2 et est mis en cache hors connexion', () => {
+  const files = swFiles();
+  const urls = [];
+  for (const css of ['css/app.css', 'css/screens.css', 'css/ui.css']) {
+    for (const m of read(css).matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/g)) {
+      if (/^(https?:|data:)/.test(m[1])) assert.fail(`ressource externe dans ${css} : ${m[1]}`);
+      urls.push(posix.normalize(posix.join(posix.dirname(css), m[1])));
+    }
+  }
+  assert.ok(urls.length >= 2, 'au moins Fraunces et Inter');
+  for (const u of urls) {
+    assert.ok(existsSync(join(root, u)), `fichier manquant : ${u}`);
+    assert.equal(readFileSync(join(root, u)).subarray(0, 4).toString('latin1'), 'wOF2', `${u} n'est pas un woff2`);
+    assert.ok(files.includes(u), `${u} absent de FILES dans sw.js`);
+  }
+});
