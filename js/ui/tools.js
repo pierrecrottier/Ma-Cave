@@ -188,6 +188,7 @@ export function importScreen(ctx) {
       h('div', { class: 'card' }, h('strong', {}, `${plan.items.length} à ajouter`),
         h('p', { class: 'muted' }, `${withStock} avec du stock · ${plan.items.filter((i) => i.tasting).length} avec une note · ${plan.duplicates.length} doublon${plan.duplicates.length > 1 ? 's' : ''} ignoré${plan.duplicates.length > 1 ? 's' : ''} · ${plan.rejected.length} ligne${plan.rejected.length > 1 ? 's' : ''} rejetée${plan.rejected.length > 1 ? 's' : ''}`)),
       withStock ? section('Où ranger les bouteilles ?', caveChoice ? caveChoice.element : null, field('Casier', casier, 'Les vins sans quantité sont importés comme vins notés hors cave.')) : null,
+      state.mapping.type < 0 ? h('p', { class: 'callout' }, 'Aucune colonne « type » choisie : les vins sont importés comme « rouge ». Corrigez-les ensuite dans leurs fiches, ou choisissez la colonne du type.') : null,
       list('Lignes rejetées', plan.rejected), list('Doublons ignorés', plan.duplicates), list('À vérifier', plan.warnings),
       go, h('button', { class: 'btn link', type: 'button', onClick: drawMapping }, 'Modifier les colonnes'));
   }

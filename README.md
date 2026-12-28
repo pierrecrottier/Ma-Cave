@@ -2,7 +2,7 @@
 
 Application de gestion de cave à vin, pour iPhone et Android. Elle fonctionne dans le navigateur, hors connexion, sans compte ni serveur. Vos données sont chiffrées sur votre appareil : le mot de passe est la seule clé.
 
-**État : étape 1 (prototype chiffré).** On peut créer un mot de passe, verrouiller et déverrouiller, créer et modifier des fiches vin, sauvegarder et restaurer. Les caves, entrées, sorties, recherche, dégustations et l'export pour l'IA viennent à l'étape 2.
+**État : version complète en local (0.2.0).** Tous les écrans des maquettes sont construits, V1 et V2 ensemble : accueil, ma cave (recherche, filtres, tri, regroupement par région), fiche du vin, entrées avec répartition sur plusieurs casiers, sorties et transferts, dégustations (dans la cave ou hors cave), photo, export pour l'IA, plusieurs caves, envies, statistiques et carte, profil de goût, référentiel, du plat au vin, import CSV, sauvegarde et restauration, changement de mot de passe. Rien n'est en ligne : tout se teste sur l'ordinateur.
 
 Le cahier des charges (`cahier-des-charges-ma-cave.md`) fait foi. Le plan de construction est dans `docs/superpowers/`.
 
