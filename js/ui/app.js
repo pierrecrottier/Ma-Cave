@@ -6,8 +6,8 @@ import { backupScreen, restoreScreen, shareBackup } from './backup-screen.js';
 import { knownGrapes } from './grapes.js';
 import { createVault, unlockVault, hasVault, VaultError } from '../vault.js';
 import { createAutoLock } from '../autolock.js';
-import { emptyData, newWine, addWine, updateWine, listWines } from '../wine.js';
-import { backupFileName, serializeBackup, restoreBackup, markBackedUp, needsBackupReminder, BackupError } from '../backup.js';
+import { emptyData, newWine, addWine, updateWine, listWines, validateData } from '../wine.js';
+import { restoreBackup, backupAndMark, needsBackupReminder, BackupError } from '../backup.js';
 
 const ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'touchstart', 'scroll', 'input'];
 
@@ -24,10 +24,10 @@ export async function startApp(root, { storage, onCreated = () => {}, now = () =
   document.addEventListener('visibilitychange', () => { if (vault && !document.hidden) autoLock.check(); });
   setInterval(() => { if (vault) autoLock.check(); }, 15000);
 
-  function lock() {
+  function lock(notice = '') {
     if (vault) vault.lock();
     vault = null;
-    showUnlock();
+    showUnlock(notice);
   }
 
   const friendly = (e) => {
@@ -40,7 +40,11 @@ export async function startApp(root, { storage, onCreated = () => {}, now = () =
     try {
       await vault.save(newData);
     } catch (e) {
-      if (e instanceof VaultError && e.code === 'CONFLICT') { lock(); }
+      if (e instanceof VaultError && e.code === 'CONFLICT') {
+        // On verrouille et on explique sur l'écran de déverrouillage, sans écraser l'autre fenêtre.
+        lock(e.message);
+        throw e;
+      }
       throw friendly(e);
     }
   }
@@ -65,11 +69,16 @@ export async function startApp(root, { storage, onCreated = () => {}, now = () =
     }));
   }
 
-  function showUnlock() {
+  function showUnlock(notice = '') {
     mount(root, unlockScreen({
+      notice,
       onUnlock: async (password) => {
         try {
           const v = await unlockVault(storage, password);
+          if (validateData(v.data).length) {
+            v.lock();
+            throw new BackupError('INVALID_CONTENT', 'Les données de cette cave ne sont pas lisibles par cette version de l\u2019appli. Rien n\u2019a été modifié.');
+          }
           opened(v);
         } catch (e) { throw friendly(e); }
       },
@@ -120,15 +129,11 @@ export async function startApp(root, { storage, onCreated = () => {}, now = () =
         try { opened(await restoreBackup(storage, text, password)); } catch (e) { throw friendly(e); }
       },
       onBackup: async () => {
-        const before = vault.data;
-        await save(markBackedUp(before, now()));
-        const result = await shareBackup(backupFileName(new Date(now())), serializeBackup(vault.exportRecord()));
-        if (result === 'cancelled') {
-          await save(before); // rien n'a été sauvegardé : on remet l'état d'avant
-        } else {
-          showBackup();
-        }
-        return result;
+        try {
+          const result = await backupAndMark(vault, shareBackup, now());
+          if (result !== 'cancelled') showBackup();
+          return result;
+        } catch (e) { throw friendly(e); }
       },
     }));
   }

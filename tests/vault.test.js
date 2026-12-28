@@ -99,3 +99,17 @@ test('exportRecord renvoie l\'enregistrement chiffré courant', async () => {
   const v = await createVault(s, PW, DATA);
   assert.deepEqual(v.exportRecord(), await s.read());
 });
+
+import { openRecord } from '../js/vault.js';
+
+test('sealedRecord prépare un enregistrement sans rien écrire', async () => {
+  const s = createMemoryStorage();
+  const v = await createVault(s, PW, DATA);
+  const avant = JSON.stringify(await s.read());
+  const rec = await v.sealedRecord({ wines: [{ id: '9', name: 'Autre fictif' }] });
+  assert.equal(JSON.stringify(await s.read()), avant);
+  assert.equal(rec.revision, v.revision + 1);
+  assert.deepEqual((await openRecord(rec, PW)).data, { wines: [{ id: '9', name: 'Autre fictif' }] });
+  v.lock();
+  await assert.rejects(v.sealedRecord(DATA), code('LOCKED'));
+});

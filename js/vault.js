@@ -73,6 +73,15 @@ class Vault {
     this.#data = clone(newData);
   }
 
+  /** Prépare l'enregistrement chiffré qu'aurait `save(newData)`, sans rien écrire (sert aux sauvegardes). */
+  async sealedRecord(newData) {
+    if (!this.#dataKey) throw new VaultError('LOCKED', 'La cave est verrouillée.');
+    const next = clone(this.#record);
+    next.payload = pack(await encryptJson(this.#dataKey, newData));
+    next.revision = this.#record.revision + 1;
+    return next;
+  }
+
   /** Efface la clé et les données de la mémoire. */
   lock() {
     this.#dataKey = null;

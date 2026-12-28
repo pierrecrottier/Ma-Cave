@@ -63,9 +63,9 @@ export function createScreen({ onCreate, onRestore }) {
 }
 
 /** Déverrouillage. */
-export function unlockScreen({ onUnlock, onRestore }) {
-  const pw = h('input', { type: 'password', autocomplete: 'current-password', id: 'pw' });
-  const error = h('p', { class: 'error', role: 'alert' });
+export function unlockScreen({ onUnlock, onRestore, notice = '' }) {
+  const pw = h('input', { type: 'password', autocomplete: 'current-password', id: 'pw', 'data-autofocus': true });
+  const error = h('p', { class: 'error', role: 'alert' }, notice);
   const submit = h('button', { class: 'btn primary', type: 'submit' }, 'Déverrouiller');
   const form = h('form', { class: 'stack', onSubmit: async (e) => {
     e.preventDefault();
@@ -107,9 +107,12 @@ export function listScreen({ wines, reminder, onAdd, onOpen, onLock, onBackup })
 /** Champ cépages : pastilles indépendantes + liste partagée qui s'enrichit (orthographe unifiée). */
 function grapesField({ selected, known }) {
   const state = { selected: selected.slice(), known: known.slice(), message: '' };
-  const root = h('div', { class: 'field' });
-  const input = h('input', { type: 'text', id: 'grape-input', autocomplete: 'off', placeholder: 'Chercher ou créer un cépage' });
   const fold = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+  // Les éléments de saisie sont créés une seule fois : on ne réinsère jamais le champ, pour ne pas perdre le focus.
+  const input = h('input', { type: 'text', id: 'grape-input', autocomplete: 'off', placeholder: 'Chercher ou créer un cépage' });
+  const chosenBox = h('div', { class: 'chips' });
+  const suggestBox = h('div', { class: 'chips' });
+  const message = h('span', { class: 'field-hint ok', role: 'status' });
 
   function add(raw) {
     const clean = raw.trim();
@@ -133,20 +136,26 @@ function grapesField({ selected, known }) {
     const chosen = new Set(state.selected.map(fold));
     const suggestions = state.known.filter((g) => !chosen.has(fold(g)) && (!q || fold(g).includes(q))).slice(0, 8);
     const exact = state.known.some((g) => fold(g) === q);
-    root.replaceChildren(
-      h('span', { class: 'field-label' }, 'Cépages'),
-      h('div', { class: 'chips' }, state.selected.map((g) =>
-        h('button', { class: 'chip on', type: 'button', 'aria-label': `Retirer ${g}`, onClick: () => { state.selected = state.selected.filter((s) => s !== g); render(); } }, `${g} ✕`))),
-      h('div', { class: 'row-inline' }, input,
-        h('button', { class: 'btn small', type: 'button', onClick: () => add(input.value) }, 'Ajouter')),
-      h('div', { class: 'chips' },
-        suggestions.map((g) => h('button', { class: 'chip', type: 'button', onClick: () => add(g) }, g)),
-        q && !exact ? h('button', { class: 'chip create', type: 'button', onClick: () => add(input.value) }, `Créer « ${input.value.trim()} »`) : null),
-      state.message ? h('span', { class: 'field-hint ok', role: 'status' }, state.message) : null,
-      h('span', { class: 'field-hint' }, 'La liste s’enrichit à chaque nouveau cépage, pour garder la même orthographe.'));
+    chosenBox.replaceChildren(...state.selected.map((g) =>
+      h('button', { class: 'chip on', type: 'button', 'aria-label': `Retirer ${g}`, onClick: () => { state.selected = state.selected.filter((s) => s !== g); render(); } }, `${g} ✕`)));
+    suggestBox.replaceChildren(
+      ...suggestions.map((g) => h('button', { class: 'chip', type: 'button', onClick: () => add(g) }, g)),
+      q && !exact ? h('button', { class: 'chip create', type: 'button', onClick: () => add(input.value) }, `Créer « ${input.value.trim()} »`) : null);
+    message.textContent = state.message;
   }
+
+  const root = h('div', { class: 'field' },
+    h('span', { class: 'field-label' }, 'Cépages'),
+    chosenBox,
+    h('div', { class: 'row-inline' }, input, h('button', { class: 'btn small', type: 'button', onClick: () => add(input.value) }, 'Ajouter')),
+    suggestBox, message,
+    h('span', { class: 'field-hint' }, 'La liste s’enrichit à chaque nouveau cépage, pour garder la même orthographe.'));
   render();
-  return { element: root, get value() { return state.selected.slice(); } };
+  return {
+    element: root,
+    /** Valide le cépage tapé mais pas encore ajouté, puis renvoie la liste. */
+    commit() { if (input.value.trim()) add(input.value); return state.selected.slice(); },
+  };
 }
 
 /** Fiche vin : création et modification. */
@@ -185,7 +194,7 @@ export function wineFormScreen({ wine, known, onSave, onCancel }) {
     const fields = {
       name: name.value, type, country: country.value, region: region.value, appellation: appellation.value,
       producer: { name: producer.value, address: address.value },
-      vintage: noVintage.checked ? null : asNumber(vintage), grapes: grapes.value,
+      vintage: noVintage.checked ? null : asNumber(vintage), grapes: grapes.commit(),
       drinkFrom: asNumber(from), drinkTo: asNumber(to),
     };
     await busy(submit, 'Enregistrement…', async () => {

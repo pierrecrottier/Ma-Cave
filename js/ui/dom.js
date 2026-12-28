@@ -23,6 +23,12 @@ function append(el, children) {
 export function mount(root, ...children) {
   root.replaceChildren();
   append(root, children);
+  // Après un changement d'écran, le focus va au champ prévu ou au titre (lecteurs d'écran, clavier).
+  const target = root.querySelector('[data-autofocus]') || root.querySelector('h1');
+  if (target) {
+    if (!target.matches('input, button, textarea, select')) target.setAttribute('tabindex', '-1');
+    target.focus({ preventScroll: true });
+  }
 }
 
 /** Désactive un bouton pendant une action asynchrone (le calcul du mot de passe prend un moment). */

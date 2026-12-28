@@ -114,3 +114,72 @@ test('markBackedUp efface les modifications non sauvegardées', () => {
   assert.equal(needsBackupReminder(d2, t0 + 30 * DAY), false);
   assert.equal(d.settings.firstUnsavedChangeAt, t0);
 });
+
+import { backupAndMark } from '../js/backup.js';
+
+test('restauration : un contenu mal formé est refusé AVANT toute écriture', async () => {
+  const mauvais = createMemoryStorage();
+  const vm = await createVault(mauvais, PW, { schemaVersion: 1, wines: 'pas un tableau', settings: {} });
+  const text = serializeBackup(vm.exportRecord());
+  const cible = createMemoryStorage();
+  await createVault(cible, 'autre mot de passe', emptyData());
+  const avant = JSON.stringify(await cible.read());
+  await assert.rejects(restoreBackup(cible, text, PW), code('INVALID_CONTENT'));
+  assert.equal(JSON.stringify(await cible.read()), avant);
+});
+
+test('restauration : les champs inconnus du fichier ne sont pas stockés', async () => {
+  const { v } = await makeCave();
+  const rec = { ...JSON.parse(serializeBackup(v.exportRecord())), evil: 'x', kdf: { ...v.exportRecord().kdf, extra: 1 } };
+  const cible = createMemoryStorage();
+  await restoreBackup(cible, JSON.stringify(rec), PW);
+  const stocke = await cible.read();
+  assert.equal(stocke.evil, undefined);
+  assert.equal(stocke.kdf.extra, undefined);
+});
+
+test('restauration : une cave créée entre-temps n\'est pas écrasée (CONFLICT)', async () => {
+  const { v } = await makeCave();
+  const text = serializeBackup(v.exportRecord());
+  const cible = createMemoryStorage();
+  const realRead = cible.read.bind(cible);
+  let stale = false;
+  cible.read = async () => { if (stale) { stale = false; return null; } return realRead(); };
+  await createVault(cible, 'cave concurrente', emptyData());
+  stale = true; // la prochaine lecture (celle de la restauration) arrive trop tôt : elle ne voit pas la cave
+  const avant = JSON.stringify(await realRead());
+  await assert.rejects(restoreBackup(cible, text, PW), code('CONFLICT'));
+  assert.equal(JSON.stringify(await realRead()), avant);
+});
+
+test('backupAndMark : partage réussi → fichier chiffré et cave marquée sauvegardée', async () => {
+  const s = createMemoryStorage();
+  const v = await createVault(s, PW, addWine(emptyData(), newWine({ name: 'Pommard Fictif Unique', type: 'rouge' }), 1));
+  let fichier = null;
+  const res = await backupAndMark(v, async (name, text) => { fichier = { name, text }; return 'shared'; }, 5000);
+  assert.equal(res, 'shared');
+  assert.ok(!fichier.text.includes('Pommard'));
+  assert.equal(v.data.settings.lastBackupAt, 5000);
+  assert.equal(v.data.settings.firstUnsavedChangeAt, null);
+  const rest = await restoreBackup(createMemoryStorage(), fichier.text, PW);
+  assert.equal(rest.data.settings.lastBackupAt, 5000);
+});
+
+test('backupAndMark : partage annulé ou en échec → rien n\'est écrit', async () => {
+  const s = createMemoryStorage();
+  const v = await createVault(s, PW, addWine(emptyData(), newWine({ name: 'x', type: 'rouge' }), 1));
+  const avant = JSON.stringify(await s.read());
+  assert.equal(await backupAndMark(v, async () => 'cancelled', 5000), 'cancelled');
+  assert.equal(JSON.stringify(await s.read()), avant);
+  await assert.rejects(backupAndMark(v, async () => { throw new Error('boum'); }, 5000));
+  assert.equal(JSON.stringify(await s.read()), avant);
+});
+
+test('backupAndMark : cave verrouillée pendant le partage → erreur claire, fichier déjà envoyé', async () => {
+  const s = createMemoryStorage();
+  const v = await createVault(s, PW, emptyData());
+  await assert.rejects(
+    backupAndMark(v, async () => { v.lock(); return 'shared'; }, 5000),
+    code('NOT_MARKED'),
+  );
+});

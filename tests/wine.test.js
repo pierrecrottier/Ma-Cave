@@ -95,3 +95,23 @@ test('firstUnsavedChangeAt garde la plus ancienne modification non sauvegardée'
   assert.equal(d.settings.firstUnsavedChangeAt, 100);
   assert.equal(d.settings.lastChangeAt, 200);
 });
+
+import { validateData } from '../js/wine.js';
+
+test('validateData accepte une cave valide et vide', () => {
+  assert.deepEqual(validateData(emptyData()), []);
+  assert.deepEqual(validateData(addWine(emptyData(), newWine({ name: 'x', type: 'rouge' }), 1)), []);
+});
+
+test('validateData refuse les contenus mal formés', () => {
+  const bons = addWine(emptyData(), newWine({ name: 'x', type: 'rouge' }), 1);
+  for (const bad of [
+    null, 'texte', [], {}, { schemaVersion: 2, wines: [], settings: {} },
+    { schemaVersion: 1, wines: 'x', settings: {} },
+    { schemaVersion: 1, wines: [], settings: null },
+    { ...bons, wines: [{ ...bons.wines[0], grapes: 'Merlot' }] },
+    { ...bons, wines: [{ ...bons.wines[0], name: 42 }] },
+    { ...bons, wines: [{ ...bons.wines[0], producer: null }] },
+    { ...bons, wines: [null] },
+  ]) assert.ok(validateData(bad).length > 0, JSON.stringify(bad));
+});

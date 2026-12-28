@@ -1,5 +1,6 @@
 // Sauvegarde chiffrée : fichier JSON contenant l'enregistrement chiffré du coffre, rien en clair.
 import { openRecord, adoptRecord, FORMAT } from './vault.js';
+import { validateData } from './wine.js';
 
 export const REMINDER_DAYS = 7;
 
@@ -36,7 +37,15 @@ export function parseBackup(text) {
   if (!obj.kdf || !obj.wrappedKey || !obj.payload || !Number.isInteger(obj.revision)) {
     throw new BackupError('INCOMPLETE', 'Cette sauvegarde est incomplète.');
   }
-  return obj;
+  // Liste blanche : on ne garde que les champs connus.
+  const sealed = (o) => ({ iv: o && o.iv, data: o && o.data });
+  return {
+    format: FORMAT,
+    kdf: { name: obj.kdf.name, iterations: obj.kdf.iterations, salt: obj.kdf.salt },
+    wrappedKey: sealed(obj.wrappedKey),
+    payload: sealed(obj.payload),
+    revision: obj.revision,
+  };
 }
 
 /**
@@ -46,10 +55,20 @@ export function parseBackup(text) {
 export async function restoreBackup(storage, text, password) {
   const record = parseBackup(text);
   const { dataKey, data } = await openRecord(record, password);
+  if (validateData(data).length) {
+    throw new BackupError('INVALID_CONTENT', 'Le contenu de cette sauvegarde est inattendu : elle n\u2019a pas été restaurée et votre cave actuelle est intacte.');
+  }
   const current = await storage.read();
-  const revision = Math.max(record.revision, current?.revision ?? 0) + 1;
-  const restored = { ...record, revision };
-  await storage.write(restored);
+  const expected = current?.revision ?? 0;
+  const restored = { ...record, revision: Math.max(record.revision, expected) + 1 };
+  try {
+    await storage.write(restored, expected);
+  } catch (e) {
+    if (e && e.code === 'CONFLICT') {
+      throw new BackupError('CONFLICT', 'La cave a changé pendant la restauration. Rien n\u2019a été remplacé : recommencez.');
+    }
+    throw e;
+  }
   return adoptRecord(storage, restored, dataKey, data);
 }
 
@@ -61,4 +80,21 @@ export function markBackedUp(data, now = Date.now()) {
 export function needsBackupReminder(data, now = Date.now()) {
   const since = data.settings.firstUnsavedChangeAt;
   return since !== null && since !== undefined && now - since >= REMINDER_DAYS * 24 * 3600 * 1000;
+}
+
+/**
+ * Sauvegarde : on prépare le fichier avec la date de sauvegarde déjà marquée, on l'envoie,
+ * et on n'écrit dans la cave que si l'envoi a réussi. Annulé ou en échec : rien n'est modifié.
+ */
+export async function backupAndMark(vault, share, now = Date.now()) {
+  const marked = markBackedUp(vault.data, now);
+  const text = serializeBackup(await vault.sealedRecord(marked));
+  const result = await share(backupFileName(new Date(now)), text);
+  if (result === 'cancelled') return 'cancelled';
+  try {
+    await vault.save(marked);
+  } catch (e) {
+    throw new BackupError('NOT_MARKED', 'Le fichier a bien été envoyé, mais la date de sauvegarde n\u2019a pas pu être enregistrée. Recommencez si besoin.');
+  }
+  return result;
 }

@@ -59,8 +59,12 @@ export function backupScreen({ lastBackupAt, onBackup, onRestore, onBack }) {
   const status = h('p', { class: 'muted', role: 'status' });
   const button = h('button', { class: 'btn primary', type: 'button', onClick: () => busy(button, 'Préparation…', async () => {
     status.textContent = '';
-    const result = await onBackup();
-    status.textContent = result === 'cancelled' ? 'Sauvegarde annulée : rien n’a été enregistré.' : 'Sauvegarde envoyée.';
+    try {
+      const result = await onBackup();
+      status.textContent = result === 'cancelled' ? 'Sauvegarde annulée : rien n’a été enregistré.' : 'Sauvegarde envoyée.';
+    } catch (err) {
+      status.textContent = err.message;
+    }
   }) }, 'Sauvegarder maintenant');
   return h('main', { class: 'screen' },
     backHeader('Sauvegarde', onBack),
