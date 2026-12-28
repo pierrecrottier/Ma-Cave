@@ -5,10 +5,9 @@ import { openSheet, section, footer } from './widgets.js';
 import { sinceLabel } from '../util.js';
 
 const EXPLORE = [
-  ['heart', 'Envies', 'wishes'],
+  ['heart', 'Mes envies', 'wishes'],
   ['chart', 'Stats et carte', 'stats'],
-  ['glass', 'Profil de goût', 'profile'],
-  ['book', 'Référentiel', 'referentiel'],
+  ['glass', 'Mon profil de goût', 'profile'],
   ['fork', 'Du plat au vin', 'dish'],
 ];
 
@@ -41,7 +40,7 @@ export function homeScreen(ctx) {
     section('Explorer', h('div', { class: 'mini-grid' }, EXPLORE.map(([ic, label, route]) =>
       h('button', { class: 'mini', type: 'button', onClick: () => ctx.go(route) }, icon(ic), h('span', {}, label))))),
     section('Réglages', h('div', { class: 'menu' }, [
-      ['cellars', 'Mes caves', 'caves'], ['file', 'Importer un fichier CSV', 'import'],
+      ['cellars', 'Mes caves', 'caves'], ['book', 'Référentiel', 'referentiel'], ['file', 'Importer un fichier CSV', 'import'],
       ['shield', 'Sauvegarde et restauration', 'backup'], ['key', 'Changer le mot de passe', 'password'],
     ].map(([ic, label, route]) => h('button', { class: 'menu-row', type: 'button', onClick: () => ctx.go(route) }, icon(ic), h('span', {}, label), icon('chevron'))))),
     footer());
