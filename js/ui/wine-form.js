@@ -72,7 +72,7 @@ export function wineFields({ wine, known, regions = [], appellations = [], count
   const producer = text('f-prod', w.producer.name);
   const address = text('f-addr', w.producer.address);
   const num = (id, v) => h('input', { type: 'number', id, inputmode: 'numeric', step: 1, value: v ?? '' });
-  const vintage = h('input', { type: 'text', id: 'f-vintage', value: w.vintage ?? '', autocomplete: 'off', maxlength: '16', placeholder: '2019 ou NM' });
+  const vintage = h('input', { type: 'text', id: 'f-vintage', value: w.vintage ?? '', autocomplete: 'off', maxlength: '16', placeholder: '2019' });
   const noVintage = h('input', { type: 'checkbox', id: 'f-novintage', checked: w.vintage === null && !!wine?.id });
   const from = num('f-from', w.drinkFrom);
   const to = num('f-to', w.drinkTo);
@@ -92,9 +92,9 @@ export function wineFields({ wine, known, regions = [], appellations = [], count
   const typeBlock = h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Type'), types.element);
   const kindBlock = h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Genre'), kinds.element);
   const spiritBlock = h('div', { class: 'row-inline' }, field('Âge (années)', age));
-  const vintageBlock = h('div', { class: 'field' }, field('Millésime', vintage), h('label', { class: 'check' }, noVintage, h('span', {}, 'Sans millésime (NM)')));
+  const vintageBlock = h('div', { class: 'field' }, field('Millésime', vintage), h('label', { class: 'check' }, noVintage, h('span', {}, 'Sans millésime')));
   const drinkBlock = h('fieldset', { class: 'field' }, h('legend', { class: 'field-label' }, 'Période de dégustation (années)'),
-    h('div', { class: 'row-inline' }, field('De', from), field('À', to)),
+    h('div', { class: 'row-inline drink-period' }, field('De', from), field('À', to)),
     h('span', { class: 'field-hint' }, 'Facultative. Les deux années sont incluses.'));
   const isSpirit = () => category.get() === 'spiritueux';
   function syncCategory() {

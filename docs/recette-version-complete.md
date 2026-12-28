@@ -1,6 +1,6 @@
-# Recette de la version complète (0.3.15)
+# Recette de la version complète (0.3.16)
 
-À faire sur l'ordinateur avec des données fictives (`node tools/serve.mjs`, puis http://localhost:8080). Pour repartir de zéro : F12, onglet Application, « Effacer les données du site ». La version affichée en bas de l'accueil doit être 0.3.15.
+À faire sur l'ordinateur avec des données fictives (`node tools/serve.mjs`, puis http://localhost:8080). Pour repartir de zéro : F12, onglet Application, « Effacer les données du site ». La version affichée en bas de l'accueil doit être 0.3.16.
 
 Pour tester sur la taille d'un téléphone : F12, puis l'icône « appareil mobile ». Essayer 375 × 667 (iPhone SE) et 360 × 740 (Android).
 

@@ -393,3 +393,6 @@ dialog.sheet.center .sheet-body { padding: 24px 20px 12px; max-height: none; }
 .price-row { display: flex; gap: 8px; }
 .price-row input { flex: 1; min-width: 0; }
 .currency-select { flex: 0 0 46%; min-width: 0; }
+
+/* Période de dégustation : « De » et « À » en texte normal, seul le titre du bloc reste en gras. */
+.drink-period .field-label { font-weight: 400; }
