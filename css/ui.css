@@ -362,3 +362,5 @@ dialog.sheet.center .sheet-body { padding: 24px 20px 12px; max-height: none; }
 /* cartes : un seul espacement entre paragraphes */
 .card.stack { gap: 12px; }
 .card.stack > p { margin: 0; }
+
+.danger-zone { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); }

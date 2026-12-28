@@ -178,3 +178,28 @@ export function casierContents(data, caveId, casier) {
   }
   return [...byWine.entries()].map(([id, qty]) => ({ wine: data.wines.find((w) => w.id === id), qty }));
 }
+
+/** Ce que la suppression d'une fiche effacerait : pour le dire clairement avant de confirmer. */
+export function wineDeletionImpact(data, id) {
+  return {
+    bottles: wineStock(data, id),
+    entries: lotsOfWine(data, id).length,
+    movements: movementsOfWine(data, id).length,
+    tastings: data.tastings.filter((t) => t.wineId === id).length,
+  };
+}
+
+/** Supprime la fiche avec ses entrées, emplacements, sorties et notes. Les autres vins ne changent pas. */
+export function deleteWine(data, id, now = Date.now()) {
+  if (!data.wines.some((w) => w.id === id)) fail('Vin introuvable.');
+  const lotIds = new Set(lotsOfWine(data, id).map((l) => l.id));
+  const placementIds = new Set(data.placements.filter((p) => lotIds.has(p.lotId)).map((p) => p.id));
+  return touch({
+    ...data,
+    wines: data.wines.filter((w) => w.id !== id),
+    lots: data.lots.filter((l) => !lotIds.has(l.id)),
+    placements: data.placements.filter((p) => !placementIds.has(p.id)),
+    movements: data.movements.filter((m) => !placementIds.has(m.placementId) && !placementIds.has(m.toPlacementId)),
+    tastings: data.tastings.filter((t) => t.wineId !== id),
+  }, now);
+}

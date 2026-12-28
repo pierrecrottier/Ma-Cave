@@ -137,7 +137,7 @@ export function wineFields({ wine, known, regions = [], appellations = [], count
 export const errorList = (err) => err.message.split(/(?<=\.)\s+/).filter(Boolean).map((m) => h('li', {}, m));
 
 /** Écran fiche vin (création ou modification). */
-export function wineFormScreen({ wine, known, regions, appellations, countries, title, onSave, onCancel, saveLabel = 'Enregistrer' }) {
+export function wineFormScreen({ wine, known, regions, appellations, countries, title, onSave, onCancel, saveLabel = 'Enregistrer', extra = null }) {
   const fields = wineFields({ wine, known, regions, appellations, countries });
   const errors = h('ul', { class: 'error', role: 'alert' });
   const submit = h('button', { class: 'btn primary', type: 'submit' }, saveLabel);
@@ -148,5 +148,5 @@ export function wineFormScreen({ wine, known, regions, appellations, countries, 
       try { await onSave(fields.read()); } catch (err) { errors.replaceChildren(...errorList(err)); }
     });
   } }, fields.element, errors, submit);
-  return h('main', { class: 'screen' }, topbar(title || (wine?.id ? 'Modifier la fiche' : 'Nouvelle fiche'), { onBack: onCancel }), form, footer());
+  return h('main', { class: 'screen' }, topbar(title || (wine?.id ? 'Modifier la fiche' : 'Nouvelle fiche'), { onBack: onCancel }), form, extra, footer());
 }
