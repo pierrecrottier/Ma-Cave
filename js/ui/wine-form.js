@@ -62,7 +62,7 @@ export function grapesField({ selected, known }) {
 const EMPTY = { name: '', category: 'vin', type: 'rouge', country: 'France', region: '', appellation: '', producer: { name: '', address: '' }, vintage: null, grapes: [], drinkFrom: null, drinkTo: null, age: null };
 
 /** Tous les champs d'une fiche. read() renvoie les valeurs saisies ; lève rien : la validation est faite par wine.js. */
-export function wineFields({ wine, known, regions = [], appellations = [], countries = [] }) {
+export function wineFields({ wine, known, regions = [], appellations = [], countries = [], spiritRegions = regions, spiritCountries = countries }) {
   const w = { ...EMPTY, ...(wine || {}), producer: { ...EMPTY.producer, ...(wine?.producer || {}) } };
   const text = (id, value, extra = {}) => h('input', { type: 'text', id, value: value ?? '', autocomplete: 'off', ...extra });
   const name = text('f-name', w.name, { required: true });
@@ -97,8 +97,12 @@ export function wineFields({ wine, known, regions = [], appellations = [], count
     h('div', { class: 'row-inline drink-period' }, field('De', from), field('À', to)),
     h('span', { class: 'field-hint' }, 'Facultative. Les deux années sont incluses.'));
   const isSpirit = () => category.get() === 'spiritueux';
+  const regionList = h('datalist', { id: 'f-regions' });
+  const countryList = h('datalist', { id: 'f-countries' });
   function syncCategory() {
     const sp = isSpirit();
+    fill(regionList, (sp ? spiritRegions : regions).map((r) => h('option', { value: r })));
+    fill(countryList, (sp ? spiritCountries : countries).map((c) => h('option', { value: c })));
     nameLabel.textContent = sp ? 'Nom du produit' : 'Nom du vin';
     prodLabel.textContent = sp ? 'Distillerie · marque' : 'Producteur';
     typeBlock.hidden = sp; kindBlock.hidden = !sp; spiritBlock.hidden = !sp;
@@ -114,9 +118,9 @@ export function wineFields({ wine, known, regions = [], appellations = [], count
     h('div', { class: 'field' }, field('Appellation', appellation),
       h('datalist', { id: 'f-apps' }, appellations.map((a) => h('option', { value: a })))),
     h('div', { class: 'field' }, field('Région', region),
-      h('datalist', { id: 'f-regions' }, regions.map((r) => h('option', { value: r })))),
+      regionList),
     h('div', { class: 'field' }, field('Pays', country),
-      h('datalist', { id: 'f-countries' }, countries.map((c) => h('option', { value: c })))),
+      countryList),
     h('label', { class: 'field' }, prodLabel, producer), field('Adresse du producteur', address),
     vintageBlock, spiritBlock,
     grapes.element,
@@ -137,8 +141,8 @@ export function wineFields({ wine, known, regions = [], appellations = [], count
 export const errorList = (err) => err.message.split(/(?<=\.)\s+/).filter(Boolean).map((m) => h('li', {}, m));
 
 /** Écran fiche vin (création ou modification). */
-export function wineFormScreen({ wine, known, regions, appellations, countries, title, onSave, onCancel, saveLabel = 'Enregistrer', extra = null }) {
-  const fields = wineFields({ wine, known, regions, appellations, countries });
+export function wineFormScreen({ wine, known, regions, appellations, countries, spiritRegions, spiritCountries, title, onSave, onCancel, saveLabel = 'Enregistrer', extra = null }) {
+  const fields = wineFields({ wine, known, regions, appellations, countries, spiritRegions, spiritCountries });
   const errors = h('ul', { class: 'error', role: 'alert' });
   const submit = h('button', { class: 'btn primary', type: 'submit' }, saveLabel);
   const form = h('form', { class: 'stack', onSubmit: async (e) => {

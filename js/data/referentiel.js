@@ -285,3 +285,21 @@ export const COUNTRIES_REF = [
   'France', 'Italie', 'Espagne', 'Portugal', 'Allemagne', 'Suisse', 'Autriche', 'Hongrie', 'Grèce', 'Liban',
   'États-Unis', 'Argentine', 'Chili', 'Australie', 'Nouvelle-Zélande', 'Afrique du Sud',
 ];
+
+// Spiritueux : régions de production et pays, proposés dans la fiche seulement pour un spiritueux (jamais sur la carte des vins).
+export const SPIRIT_REGIONS_REF = [
+  'Highlands', 'Speyside', 'Islay', 'Lowlands', 'Campbeltown', 'Îles écossaises',
+  'Cognac', 'Grande Champagne', 'Petite Champagne', 'Bas-Armagnac', 'Armagnac', 'Ténarèze',
+  'Pays d’Auge', 'Domfrontais', 'Normandie', 'Bretagne',
+  'Martinique', 'Guadeloupe', 'Marie-Galante', 'La Réunion',
+  'Jamaïque', 'Cuba', 'Barbade', 'Guyana', 'République dominicaine', 'Panama',
+  'Jalisco', 'Oaxaca', 'Tamaulipas',
+  'Kentucky', 'Tennessee',
+  'Hokkaïdo', 'Londres', 'Mazovie',
+];
+
+export const SPIRIT_COUNTRIES_REF = [
+  'France', 'Écosse', 'Irlande', 'Angleterre', 'Pays de Galles', 'Japon', 'Mexique', 'Cuba', 'Jamaïque', 'Barbade',
+  'République dominicaine', 'Guyana', 'Panama', 'États-Unis', 'Canada', 'Pologne', 'Russie', 'Suède', 'Pays-Bas',
+  'Allemagne', 'Inde', 'Taïwan', 'Italie', 'Espagne', 'Suisse',
+];

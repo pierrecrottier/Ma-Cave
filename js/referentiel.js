@@ -1,7 +1,7 @@
 // Référentiel : valeurs d'origine embarquées + corrections de l'utilisateur (gardées chiffrées avec la cave).
-import { GRAPES_REF, APPELLATIONS_REF, REGIONS_REF, COUNTRIES_REF } from './data/referentiel.js';
+import { GRAPES_REF, APPELLATIONS_REF, REGIONS_REF, COUNTRIES_REF, SPIRIT_REGIONS_REF, SPIRIT_COUNTRIES_REF } from './data/referentiel.js';
 import { knownGrapes } from './grapes.js';
-import { touchSettings } from './wine.js';
+import { touchSettings, categoryOf } from './wine.js';
 import { collatorFr, fold } from './util.js';
 
 const KINDS = { grapes: GRAPES_REF, appellations: APPELLATIONS_REF };
@@ -56,11 +56,15 @@ function mergeNames(base, used) {
 /** Listes proposées dans la fiche d'un vin : référentiel complet + valeurs déjà saisies, pour garder une orthographe unique. */
 export function suggestionLists(data) {
   const wines = data.wines;
+  const spirits = wines.filter((w) => categoryOf(w) === 'spiritueux');
   const corrected = (kind) => Object.keys(overrides(data, kind));
   return {
     grapes: mergeNames([...Object.keys(GRAPES_REF), ...corrected('grapes')], wines.flatMap((w) => w.grapes)),
     appellations: mergeNames([...Object.keys(APPELLATIONS_REF), ...corrected('appellations')], wines.map((w) => w.appellation)),
     regions: mergeNames(REGIONS_REF, wines.map((w) => w.region)),
     countries: mergeNames(COUNTRIES_REF, wines.map((w) => w.country)),
+    // Pour un spiritueux : régions de production et pays propres (les valeurs déjà saisies sur des spiritueux s'y ajoutent).
+    spiritRegions: mergeNames(SPIRIT_REGIONS_REF, spirits.map((w) => w.region)),
+    spiritCountries: mergeNames(SPIRIT_COUNTRIES_REF, spirits.map((w) => w.country)),
   };
 }

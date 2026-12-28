@@ -60,3 +60,14 @@ test('suggestions de la fiche : référentiel complet + valeurs déjà saisies, 
   assert.ok(s.regions.includes('Bourgogne') && s.regions.includes('Médoc'));
   assert.ok(s.countries.includes('France') && s.countries.includes('Italie'));
 });
+
+test('spiritueux : régions et pays proposés à part, sans polluer les listes des vins', async () => {
+  const { SPIRIT_REGIONS_REF, SPIRIT_COUNTRIES_REF } = await import('../js/data/referentiel.js');
+  const { d } = fixture();
+  const s = suggestionLists(d);
+  for (const r of ['Highlands', 'Speyside', 'Islay', 'Cognac', 'Armagnac', 'Pays d’Auge', 'Jalisco', 'Kentucky']) assert.ok(s.spiritRegions.includes(r), r);
+  for (const c of ['Écosse', 'Irlande', 'Japon', 'Mexique', 'Cuba', 'France', 'États-Unis']) assert.ok(s.spiritCountries.includes(c), c);
+  for (const list of [SPIRIT_REGIONS_REF, SPIRIT_COUNTRIES_REF, s.spiritRegions, s.spiritCountries]) assert.equal(new Set(list.map(fold)).size, list.length, 'doublon');
+  assert.ok(!s.regions.includes('Highlands') && !s.countries.includes('Écosse'), 'les listes des vins restent inchangées');
+  assert.ok(!REGIONS_REF.map(fold).some((r) => SPIRIT_REGIONS_REF.map(fold).includes(r)), 'une région n’est ni vin ni spiritueux');
+});

@@ -69,7 +69,6 @@ export function statsScreen(ctx) {
       'aria-label': `${tile.region} : ${plural(tile.bottles, 'bouteille')}`, onClick: () => { v.region = v.region === tile.region ? null : tile.region; redraw(); },
     }, h('span', { class: 'region-name' }, tile.region), h('strong', {}, String(tile.bottles)));
     body = h('div', { class: 'stack' },
-      h('p', { class: 'field-hint' }, 'Carte stylisée de la France : chaque case est une région viticole, sans fond de carte réel. Les régions étrangères du référentiel sont en dessous.'),
       h('div', { class: 'map' }, tiles.map((tile) => tileButton(tile, ` col-${tile.col} row-${tile.row}`))),
       section('Hors de France', h('div', { class: 'map-foreign' }, abroad.map((tile) => tileButton(tile)))),
       other ? h('p', { class: 'muted' }, `${plural(other, 'bouteille')} hors de ces régions (autres régions ou pays).`) : null,
