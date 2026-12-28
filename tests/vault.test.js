@@ -113,3 +113,28 @@ test('sealedRecord prépare un enregistrement sans rien écrire', async () => {
   v.lock();
   await assert.rejects(v.sealedRecord(DATA), code('LOCKED'));
 });
+
+test('changement de mot de passe : l\'ancien ne marche plus, le nouveau oui, données et révision cohérentes', async () => {
+  const s = createMemoryStorage();
+  const v = await createVault(s, PW, DATA);
+  const avant = await s.read();
+  await v.changePassword(PW, 'un tout nouveau mot de passe');
+  const apres = await s.read();
+  assert.equal(apres.revision, avant.revision + 1);
+  assert.notEqual(apres.kdf.salt, avant.kdf.salt);
+  assert.notEqual(apres.wrappedKey.data, avant.wrappedKey.data);
+  v.lock();
+  await assert.rejects(unlockVault(s, PW), code('WRONG_PASSWORD'));
+  assert.deepEqual((await unlockVault(s, 'un tout nouveau mot de passe')).data, DATA);
+});
+
+test('changement de mot de passe : ancien incorrect ou nouveau trop court refusés, rien n\'est écrit', async () => {
+  const s = createMemoryStorage();
+  const v = await createVault(s, PW, DATA);
+  const avant = JSON.stringify(await s.read());
+  await assert.rejects(v.changePassword('mauvais', 'un tout nouveau mot de passe'), code('WRONG_PASSWORD'));
+  await assert.rejects(v.changePassword(PW, 'court'), code('PASSWORD_TOO_SHORT'));
+  assert.equal(JSON.stringify(await s.read()), avant);
+  v.lock();
+  await assert.rejects(v.changePassword(PW, 'un tout nouveau mot de passe'), code('LOCKED'));
+});

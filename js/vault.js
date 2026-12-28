@@ -82,6 +82,26 @@ class Vault {
     return next;
   }
 
+  /** Change le mot de passe : la clé de données est ré-emballée avec un nouveau sel. Les données ne sont pas touchées. */
+  async changePassword(oldPassword, newPassword) {
+    if (!this.#dataKey) throw new VaultError('LOCKED', 'La cave est verrouillée.');
+    checkPassword(newPassword);
+    await openRecord(this.#record, oldPassword); // rejette WRONG_PASSWORD si l'ancien est faux
+    const salt = randomBytes(SALT_BYTES);
+    const wrapped = await wrapDataKey(this.#dataKey, await deriveKey(newPassword, salt, ITERATIONS));
+    const next = clone(this.#record);
+    next.kdf = { name: 'PBKDF2-SHA-256', iterations: ITERATIONS, salt: toBase64(salt) };
+    next.wrappedKey = pack(wrapped);
+    next.revision = this.#record.revision + 1;
+    try {
+      await this.#storage.write(next, this.#record.revision);
+    } catch (e) {
+      if (e && e.code === 'CONFLICT') throw new VaultError('CONFLICT', 'La cave a été modifiée ailleurs. Verrouillez puis rouvrez-la.');
+      throw e;
+    }
+    this.#record = next;
+  }
+
   /** Efface la clé et les données de la mémoire. */
   lock() {
     this.#dataKey = null;

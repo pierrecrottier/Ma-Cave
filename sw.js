@@ -20,6 +20,7 @@ const FILES = [
   'js/query.js',
   'js/ai-export.js',
   'js/util.js',
+  'js/csv-import.js',
   'js/stats.js',
   'js/wishes.js',
   'js/referentiel.js',
