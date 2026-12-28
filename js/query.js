@@ -1,0 +1,126 @@
+// Recherche, filtres, tri et regroupement de la liste des vins (écran « Ma cave »).
+import { wineStock, wineLocations, isOffCellar, lotsOfWine } from './cellar.js';
+import { drinkStatus, averageRating } from './tasting.js';
+import { WINE_TYPES } from './wine.js';
+
+export const VINTAGE_BUCKETS = [
+  { id: 'avant-2018', label: 'Avant 2018' },
+  { id: '2018-2021', label: '2018–2021' },
+  { id: '2022-apres', label: '2022 et après' },
+  { id: 'sans', label: 'Sans millésime' },
+];
+
+export const fold = (s) => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+const collator = new Intl.Collator('fr', { numeric: true, sensitivity: 'base' });
+export const typeLabel = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+
+function vintageBucket(v) {
+  if (v == null) return 'sans';
+  if (v < 2018) return 'avant-2018';
+  if (v <= 2021) return '2018-2021';
+  return '2022-apres';
+}
+
+/** Une ligne par vin, avec tout ce qu'il faut pour filtrer, trier et afficher. */
+export function buildItems(data, year = new Date().getFullYear()) {
+  return data.wines.map((wine) => {
+    const locations = wineLocations(data, wine.id);
+    const lots = lotsOfWine(data, wine.id);
+    const rating = averageRating(data, wine.id);
+    return {
+      wine,
+      stock: wineStock(data, wine.id),
+      locations,
+      caveIds: [...new Set(locations.map((l) => l.caveId))],
+      casiers: [...new Set(locations.map((l) => l.casier))],
+      status: drinkStatus(wine, year),
+      rating,
+      lastEntry: lots.length ? lots.map((l) => l.date).sort().at(-1) : null,
+      offCellar: isOffCellar(data, wine.id),
+      text: fold([wine.name, wine.appellation, wine.region, wine.country, wine.producer?.name, wine.grapes.join(' '), wine.vintage ?? '', wine.type].join(' ')),
+    };
+  });
+}
+
+const some = (selected, test) => selected.length === 0 || selected.some(test);
+
+export function applyFilters(items, f) {
+  const words = fold(f.q).split(/\s+/).filter(Boolean);
+  const grapesF = f.grapes.map(fold);
+  return items.filter((i) => {
+    if (f.scope === 'cave' && i.stock <= 0) return false;
+    if (f.scope === 'hors-cave' && !i.offCellar) return false;
+    if (!words.every((w) => i.text.includes(w))) return false;
+    if (!some(f.types, (t) => i.wine.type === t)) return false;
+    if (!some(f.regions, (r) => i.wine.region === r)) return false;
+    if (!some(grapesF, (g) => i.wine.grapes.some((x) => fold(x) === g))) return false;
+    if (!some(f.vintages, (v) => vintageBucket(i.wine.vintage) === v)) return false;
+    if (!some(f.caves, (c) => i.caveIds.includes(c))) return false;
+    if (!some(f.casiers, (c) => i.casiers.includes(c))) return false;
+    if (!some(f.statuses, (s) => i.status === s)) return false;
+    return true;
+  });
+}
+
+const STATUS_RANK = { 'a-boire': 0, 'apogee-depassee': 1, 'a-conserver': 2 };
+
+// Valeur de tri ; null = manquante (toujours en dernier, quel que soit le sens).
+const SORT_VALUES = {
+  appellation: (i) => i.wine.appellation || null,
+  name: (i) => i.wine.name,
+  vintage: (i) => i.wine.vintage,
+  rating: (i) => i.rating,
+  entry: (i) => i.lastEntry,
+  stock: (i) => i.stock,
+  drink: (i) => (i.status in STATUS_RANK ? STATUS_RANK[i.status] : null),
+};
+
+export function sortItems(items, { key = 'appellation', dir = 'asc' } = {}) {
+  const val = SORT_VALUES[key] || SORT_VALUES.appellation;
+  const sign = dir === 'desc' ? -1 : 1;
+  return items.slice().sort((a, b) => {
+    const va = val(a); const vb = val(b);
+    if (va == null && vb == null) return collator.compare(a.wine.name, b.wine.name);
+    if (va == null) return 1;
+    if (vb == null) return -1;
+    const c = typeof va === 'number' ? va - vb : collator.compare(String(va), String(vb));
+    return c * sign || collator.compare(a.wine.name, b.wine.name);
+  });
+}
+
+const GROUPERS = {
+  region: (i) => i.wine.region || 'Sans région',
+  type: (i) => typeLabel(i.wine.type),
+  appellation: (i) => i.wine.appellation || 'Sans appellation',
+};
+
+export function groupItems(items, by = 'region') {
+  if (by === 'none' || !GROUPERS[by]) return [{ key: '', label: '', items, wines: items.length, bottles: items.reduce((n, i) => n + i.stock, 0) }];
+  const map = new Map();
+  for (const i of items) {
+    const label = GROUPERS[by](i);
+    if (!map.has(label)) map.set(label, []);
+    map.get(label).push(i);
+  }
+  const empty = new Set(['Sans région', 'Sans appellation']);
+  return [...map.entries()]
+    .sort(([a], [b]) => (empty.has(a) - empty.has(b)) || collator.compare(a, b))
+    .map(([label, list]) => ({ key: label, label, items: list, wines: list.length, bottles: list.reduce((n, i) => n + i.stock, 0) }));
+}
+
+export function facetValues(items, key) {
+  const pick = {
+    region: (i) => [i.wine.region],
+    grape: (i) => i.wine.grapes,
+    type: (i) => [i.wine.type],
+    casier: (i) => i.casiers,
+  }[key];
+  const set = new Set(items.flatMap(pick).filter(Boolean));
+  const list = [...set];
+  return key === 'type' ? WINE_TYPES.filter((t) => set.has(t)) : list.sort((a, b) => collator.compare(a, b));
+}
+
+export function queryWines(data, { filters, sort, group = 'region', year } = {}) {
+  const items = buildItems(data, year);
+  return groupItems(sortItems(applyFilters(items, filters), sort), group);
+}
