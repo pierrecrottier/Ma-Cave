@@ -1,5 +1,5 @@
 // Noter un vin : choisir (A1), dégustation (A2), hors cave (A3), confirmation (A4/A5), liste des notations (N1).
-import { h, busy } from './dom.js';
+import { h, fill, busy } from './dom.js';
 import { icon } from './icons.js';
 import { topbar, field, chipGroup, guarded, footer, wineRow, wineSub, emptyState, ratingInput, ratingText, section, tabs } from './widgets.js';
 import { wineFields, errorList } from './wine-form.js';
@@ -23,7 +23,7 @@ export function tasteScreen(ctx) {
     const match = items.filter((i) => words.every((w) => i.text.includes(w)));
     const inCave = match.filter((i) => i.stock > 0);
     const others = words.length ? match.filter((i) => i.stock <= 0) : [];
-    list.replaceChildren(
+    fill(list, 
       inCave.length ? section('Dans ma cave', h('div', { class: 'list' }, inCave.slice(0, 40).map((i) => wineRow(i, { onOpen: open })))) : h('p', { class: 'muted' }, words.length ? 'Aucun vin de votre cave ne correspond.' : 'Votre cave est vide pour l’instant.'),
       others.length ? section('Autres fiches (hors cave)', h('div', { class: 'list' }, others.slice(0, 20).map((i) => wineRow(i, { onOpen: open })))) : null);
   }

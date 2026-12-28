@@ -1,5 +1,5 @@
 // Ajouter un vin à la cave : recherche de doublon (B1), fiche, entrée (B3/C6), rangement (B4), confirmation (B5).
-import { h } from './dom.js';
+import { h, fill } from './dom.js';
 import { icon } from './icons.js';
 import { topbar, field, chipGroup, stepper, guarded, footer, wineRow, emptyState, section, parseDecimal } from './widgets.js';
 import { wineFormScreen } from './wine-form.js';
@@ -26,7 +26,7 @@ export function addWineScreen(ctx, { name = '', fromWish = null } = {}) {
   function draw() {
     const words = fold(q.value).split(/\s+/).filter(Boolean);
     const found = words.length ? items.filter((i) => words.every((w) => i.text.includes(w))) : [];
-    results.replaceChildren(
+    fill(results, 
       !words.length ? h('p', { class: 'muted' }, 'Si le vin existe déjà, il apparaît ici. Il suffit alors d’y ajouter une entrée : la fiche reste unique, avec ses notes.')
         : found.length ? h('div', {}, h('p', { class: 'muted' }, 'Déjà en cave ? Touchez le vin pour y ajouter une entrée.'),
           h('div', { class: 'list' }, found.slice(0, 20).map((i) => wineRow(i, { onOpen: (id) => ctx.go('entry', { wineId: id }) }))))
@@ -68,7 +68,9 @@ export function editWineScreen(ctx, { wineId }) {
 const SIZES = [{ value: '37.5', label: '37,5 cl' }, { value: '50', label: '50 cl' }, { value: '75', label: '75 cl' }, { value: '150', label: '150 cl' }, { value: 'autre', label: 'Autre' }];
 
 /** B3 / C6 : quantité, contenance, origine. */
-export function entryScreen(ctx, { wineId, draft = {} }) {
+export function entryScreen(ctx, { wineId, draft: given }) {
+  const kept = ctx.session.entryDraft && ctx.session.entryDraft.wineId === wineId ? ctx.session.entryDraft.draft : {};
+  const draft = given ?? kept;
   const w = ctx.data.wines.find((x) => x.id === wineId);
   const errors = h('p', { class: 'error', role: 'alert' });
   const qty = stepper({ value: draft.qty ?? 1, min: 1, max: 999, label: 'la quantité' });
@@ -77,7 +79,7 @@ export function entryScreen(ctx, { wineId, draft = {} }) {
   const custom = h('input', { type: 'text', inputmode: 'decimal', id: 'e-size', value: draft.size && preset === 'autre' ? String(draft.size).replace('.', ',') : '', autocomplete: 'off' });
   const size = chipGroup({ options: SIZES, value: preset, label: 'Contenance', onChange: () => drawSize() });
   function drawSize() {
-    customBox.replaceChildren(...(size.get() === 'autre' ? [field('Contenance en cl', custom, 'Saisie libre, par exemple 50 ou 62,5.')] : []));
+    fill(customBox, ...(size.get() === 'autre' ? [field('Contenance en cl', custom, 'Saisie libre, par exemple 50 ou 62,5.')] : []));
   }
   drawSize();
   const date = h('input', { type: 'date', value: draft.date ?? localDay(new Date(ctx.now())), required: true });
@@ -88,7 +90,7 @@ export function entryScreen(ctx, { wineId, draft = {} }) {
   const offeredBy = h('input', { type: 'text', value: draft.offeredBy ?? '', autocomplete: 'off' });
   const originBox = h('div', { class: 'stack' });
   function drawOrigin() {
-    originBox.replaceChildren(...(origin.get() === 'achat'
+    fill(originBox, ...(origin.get() === 'achat'
       ? [field('Prix unitaire (€)', price), field('Lieu d’achat', place), field('Date d’achat', boughtOn)]
       : [field('Offert par', offeredBy), field('Prix (facultatif)', price, 'Ces informations ne sont jamais exportées pour l’IA.')]));
   }
@@ -104,11 +106,13 @@ export function entryScreen(ctx, { wineId, draft = {} }) {
       const priceNum = parseDecimal(price.value);
       if (!(sizeCl > 0)) { errors.textContent = 'Indiquez une contenance en cl (par exemple 75).'; return; }
       if (priceNum !== null && !(priceNum >= 0)) { errors.textContent = 'Le prix doit être un nombre, par exemple 18,50.'; return; }
-      ctx.go('placement', { wineId, draft: {
+      const next = {
         qty: qty.get(), size: sizeCl, date: date.value, origin: origin.get(), price: priceNum,
         place: origin.get() === 'achat' ? place.value : '', boughtOn: origin.get() === 'achat' ? boughtOn.value : '',
         offeredBy: origin.get() === 'offert' ? offeredBy.value : '',
-      } });
+      };
+      ctx.session.entryDraft = { wineId, draft: next };
+      ctx.go('placement', { wineId, draft: next });
     } },
     h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Quantité'), qty.element, h('span', { class: 'field-hint' }, 'bouteilles')),
     h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Centilisation'), size.element), customBox,
@@ -130,9 +134,14 @@ export function placementScreen(ctx, { wineId, draft }) {
   const errors = h('p', { class: 'error', role: 'alert' });
   const submit = h('button', { class: 'btn primary', type: 'submit' }, 'Enregistrer l’entrée');
   const addLine = h('button', { class: 'btn', type: 'button', onClick: () => {
-    const biggest = lines.reduce((a, b) => (b.qty > a.qty ? b : a));
-    biggest.qty -= 1;
-    lines.push({ caveId: biggest.caveId, casier: '', rangee: '', qty: 1 });
+    const left = total - lines.reduce((n, l) => n + l.qty, 0);
+    if (left > 0) {
+      lines.push({ caveId: lines.at(-1).caveId, casier: '', rangee: '', qty: left });
+    } else {
+      const biggest = lines.reduce((a, b) => (b.qty > a.qty ? b : a));
+      biggest.qty -= 1;
+      lines.push({ caveId: biggest.caveId, casier: '', rangee: '', qty: 1 });
+    }
     draw();
   } }, 'Répartir sur plusieurs casiers');
 
@@ -142,11 +151,11 @@ export function placementScreen(ctx, { wineId, draft }) {
     status.textContent = left === 0 ? `${placed} sur ${total} placées` : `${placed} sur ${total} placées : ${left > 0 ? (left === 1 ? 'placez la dernière bouteille' : `placez encore ${left}`) : `retirez ${-left}`}`;
     status.className = `placed${left === 0 ? ' ok' : ''}`;
     submit.disabled = left !== 0 || lines.some((l) => !l.casier.trim() || l.qty < 1);
-    addLine.disabled = lines.length >= Math.min(MAX_LINES, total);
+    addLine.disabled = lines.length >= Math.min(MAX_LINES, total) || (left <= 0 && lines.every((l) => l.qty < 2));
   }
 
   function draw() {
-    box.replaceChildren(...lines.map((line, i) => {
+    fill(box, ...lines.map((line, i) => {
       const listId = `p-casiers-${i}`;
       const casier = h('input', { type: 'text', id: `p-casier-${i}`, value: line.casier, autocomplete: 'off', list: listId, required: true, placeholder: 'Ex. B2' });
       const datalist = h('datalist', { id: listId });
@@ -179,6 +188,7 @@ export function placementScreen(ctx, { wineId, draft }) {
       await guarded(errors, async () => {
         await ctx.update((d) => addEntry(d, { wineId, ...draft, placements: lines.map((l) => ({ caveId: l.caveId, casier: l.casier, rangee: l.rangee, qty: l.qty })) }, ctx.now()));
         ctx.session.lastCaveId = lines[0].caveId;
+        ctx.session.entryDraft = null;
         ctx.reset('added', { wineId, lotId: ctx.data.lots.at(-1).id });
       });
     } }, box, status, addLine, errors, submit),

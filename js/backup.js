@@ -55,7 +55,8 @@ export function parseBackup(text) {
 export async function restoreBackup(storage, text, password) {
   const record = parseBackup(text);
   const { dataKey, data } = await openRecord(record, password);
-  if (loadData(data).errors.length) {
+  const loaded = loadData(data);
+  if (loaded.errors.length) {
     throw new BackupError('INVALID_CONTENT', 'Le contenu de cette sauvegarde est inattendu : elle n\u2019a pas été restaurée et votre cave actuelle est intacte.');
   }
   const current = await storage.read();
@@ -69,7 +70,9 @@ export async function restoreBackup(storage, text, password) {
     }
     throw e;
   }
-  return adoptRecord(storage, restored, dataKey, data);
+  const vault = await adoptRecord(storage, restored, dataKey, loaded.data);
+  if (loaded.migrated) await vault.save(loaded.data); // une sauvegarde ancienne est convertie tout de suite
+  return vault;
 }
 
 export function markBackedUp(data, now = Date.now()) {

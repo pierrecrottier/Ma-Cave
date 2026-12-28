@@ -2,7 +2,7 @@
 import { GRAPES_REF, APPELLATIONS_REF } from './data/referentiel.js';
 import { knownGrapes } from './grapes.js';
 import { touchSettings } from './wine.js';
-import { collatorFr } from './util.js';
+import { collatorFr, fold } from './util.js';
 
 const KINDS = { grapes: GRAPES_REF, appellations: APPELLATIONS_REF };
 
@@ -13,7 +13,10 @@ function names(data, kind) {
   const used = kind === 'grapes'
     ? knownGrapes(data.wines)
     : data.wines.map((w) => w.appellation).filter(Boolean);
-  return [...new Set([...base, ...used, ...Object.keys(overrides(data, kind))])].sort((a, b) => collatorFr.compare(a, b));
+  // Une seule entrée par nom, sans tenir compte des accents ni de la casse ; l'orthographe du référentiel l'emporte.
+  const seen = new Map();
+  for (const n of [...base, ...Object.keys(overrides(data, kind)), ...used]) if (!seen.has(fold(n))) seen.set(fold(n), n);
+  return [...seen.values()].sort((a, b) => collatorFr.compare(a, b));
 }
 
 export function listRef(data, kind) {

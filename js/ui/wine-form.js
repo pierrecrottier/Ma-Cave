@@ -1,5 +1,5 @@
 // Fiche vin : champs réutilisables (création, modification, vin dégusté hors cave).
-import { h, busy } from './dom.js';
+import { h, fill, busy } from './dom.js';
 import { field, topbar, footer, chipGroup } from './widgets.js';
 import { WINE_TYPES, canonicalGrape } from '../wine.js';
 import { typeLabel } from '../query.js';
@@ -36,9 +36,9 @@ export function grapesField({ selected, known }) {
     const chosen = new Set(state.selected.map(fold));
     const suggestions = state.known.filter((g) => !chosen.has(fold(g)) && (!q || fold(g).includes(q))).slice(0, 8);
     const exact = state.known.some((g) => fold(g) === q);
-    chosenBox.replaceChildren(...state.selected.map((g) =>
+    fill(chosenBox, ...state.selected.map((g) =>
       h('button', { class: 'chip on', type: 'button', 'aria-label': `Retirer ${g}`, onClick: () => { state.selected = state.selected.filter((s) => s !== g); render(); } }, `${g} ✕`)));
-    suggestBox.replaceChildren(
+    fill(suggestBox, 
       ...suggestions.map((g) => h('button', { class: 'chip', type: 'button', onClick: () => add(g) }, g)),
       q && !exact ? h('button', { class: 'chip create', type: 'button', onClick: () => add(input.value) }, `Créer « ${input.value.trim()} »`) : null);
     message.textContent = state.message;

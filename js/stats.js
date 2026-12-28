@@ -75,8 +75,8 @@ export function tasteProfile(data, by) {
     .sort((a, b) => b.avg - a.avg || b.count - a.count || collatorFr.compare(a.label, b.label));
   let never = [];
   if (by === 'grape') {
-    const rated = new Set(rows.map((r) => r.label));
-    never = knownGrapes(data.wines).filter((g) => !rated.has(g));
+    const rated = new Set(rows.map((r) => fold(r.label)));
+    never = knownGrapes(data.wines).filter((g) => !rated.has(fold(g)));
   } else if (by !== 'vintage') {
     never = [...groups.entries()].filter(([, r]) => r.length === 0).map(([l]) => l).sort(collatorFr.compare);
   }

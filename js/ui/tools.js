@@ -1,5 +1,5 @@
 // Outils : export pour l'IA (C3), photo (C7), mes caves, changement de mot de passe, import CSV.
-import { h, busy } from './dom.js';
+import { h, fill, busy } from './dom.js';
 import { icon } from './icons.js';
 import { topbar, field, chipGroup, guarded, footer, section, confirmDialog, promptDialog, emptyState } from './widgets.js';
 import { exportForAI, FORBIDDEN_NOTICE } from '../ai-export.js';
@@ -94,7 +94,7 @@ export function cavesScreen(ctx) {
           if (name) await guarded(errors, async () => { await ctx.update((d) => renameCave(d, c.id, name, ctx.now())); redraw(); });
         } }, 'Renommer'),
         h('button', { class: 'btn small danger', type: 'button', onClick: async () => {
-          if (!(await confirmDialog({ title: `Supprimer « ${c.name} » ?`, message: 'Seule une cave vide peut être supprimée.', confirm: 'Supprimer', danger: true }))) return;
+          if (!(await confirmDialog({ title: `Supprimer « ${c.name} » ?`, message: 'Seule une cave qui n’a jamais servi peut être supprimée.', confirm: 'Supprimer', danger: true }))) return;
           await guarded(errors, async () => { await ctx.update((d) => deleteCave(d, c.id, ctx.now())); redraw(); });
         } }, 'Supprimer')));
   });
@@ -136,6 +136,11 @@ export function passwordScreen(ctx) {
 
 // ---------- Import CSV ----------
 
+/** UTF-8 si possible ; sinon Windows-1252 (fichiers enregistrés par Excel), pour ne pas abîmer les accents. */
+function decodeCsv(buffer) {
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(buffer); } catch { return new TextDecoder('windows-1252').decode(buffer); }
+}
+
 export function importScreen(ctx) {
   const state = { parsed: null, mapping: null };
   const body = h('div', { class: 'stack' });
@@ -147,7 +152,7 @@ export function importScreen(ctx) {
     const f = file.files[0];
     if (!f) return;
     await guarded(errors, async () => {
-      const parsed = parseCsv(await f.text());
+      const parsed = parseCsv(decodeCsv(await f.arrayBuffer()));
       if (!parsed.headers.length || !parsed.rows.length) throw new Error('Ce fichier ne contient aucune ligne à importer.');
       state.parsed = parsed;
       state.mapping = guessMapping(parsed.headers);
@@ -162,7 +167,7 @@ export function importScreen(ctx) {
       sel.addEventListener('change', () => { state.mapping[f.id] = Number(sel.value); });
       return field(f.required ? `${f.label} (obligatoire)` : f.label, sel);
     });
-    body.replaceChildren(
+    fill(body, 
       h('p', { class: 'muted' }, `${state.parsed.rows.length} ligne${state.parsed.rows.length > 1 ? 's' : ''} lue${state.parsed.rows.length > 1 ? 's' : ''}. Vérifiez à quelle colonne correspond chaque information.`),
       ...selects,
       h('button', { class: 'btn primary', type: 'button', onClick: () => guarded(errors, async () => {
@@ -180,14 +185,15 @@ export function importScreen(ctx) {
     const withStock = plan.items.filter((i) => i.quantity > 0).length;
     const go = h('button', { class: 'btn primary', type: 'button', disabled: !plan.items.length, onClick: () => busy(go, 'Import en cours…', () => guarded(errors, async () => {
       await ctx.update((d) => applyImportPlan(d, plan, { caveId, casier: casier.value.trim() || 'À ranger' }, ctx.now()));
-      body.replaceChildren(h('div', { class: 'done' }, h('div', { class: 'popup-icon ok' }, icon('check')), h('h2', {}, `${plan.items.length} vin${plan.items.length > 1 ? 's' : ''} importé${plan.items.length > 1 ? 's' : ''}`),
+      fill(body, h('div', { class: 'done' }, h('div', { class: 'popup-icon ok' }, icon('check')), h('h2', {}, `${plan.items.length} vin${plan.items.length > 1 ? 's' : ''} importé${plan.items.length > 1 ? 's' : ''}`),
         h('p', { class: 'muted' }, 'Pensez à faire une sauvegarde. Votre fichier CSV reste sur votre appareil : ne le placez pas dans le dossier du projet.')),
       h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onClick: () => ctx.tab('cave') }, 'Voir ma cave')));
     })) }, `Importer ${plan.items.length} vin${plan.items.length > 1 ? 's' : ''}`);
-    body.replaceChildren(
+    fill(body, 
       h('div', { class: 'card' }, h('strong', {}, `${plan.items.length} à ajouter`),
         h('p', { class: 'muted' }, `${withStock} avec du stock · ${plan.items.filter((i) => i.tasting).length} avec une note · ${plan.duplicates.length} doublon${plan.duplicates.length > 1 ? 's' : ''} ignoré${plan.duplicates.length > 1 ? 's' : ''} · ${plan.rejected.length} ligne${plan.rejected.length > 1 ? 's' : ''} rejetée${plan.rejected.length > 1 ? 's' : ''}`)),
       withStock ? section('Où ranger les bouteilles ?', caveChoice ? caveChoice.element : null, field('Casier', casier, 'Les vins sans quantité sont importés comme vins notés hors cave.')) : null,
+      plan.items.length ? section('À ajouter', h('ul', { class: 'plain small' }, plan.items.slice(0, 10).map((i) => h('li', {}, [i.wine.name, i.wine.vintage].filter(Boolean).join(' · '))), plan.items.length > 10 ? h('li', { class: 'muted' }, `… et ${plan.items.length - 10} autres`) : null)) : null,
       state.mapping.type < 0 ? h('p', { class: 'callout' }, 'Aucune colonne « type » choisie : les vins sont importés comme « rouge ». Corrigez-les ensuite dans leurs fiches, ou choisissez la colonne du type.') : null,
       list('Lignes rejetées', plan.rejected), list('Doublons ignorés', plan.duplicates), list('À vérifier', plan.warnings),
       go, h('button', { class: 'btn link', type: 'button', onClick: drawMapping }, 'Modifier les colonnes'));

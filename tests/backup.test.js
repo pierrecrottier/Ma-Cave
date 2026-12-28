@@ -184,3 +184,16 @@ test('backupAndMark : cave verrouillée pendant le partage → erreur claire, fi
     code('NOT_MARKED'),
   );
 });
+
+test('restaurer une sauvegarde de l\'étape 1 : la cave est convertie au schéma actuel et utilisable', async () => {
+  const s0 = createMemoryStorage();
+  const v1 = { schemaVersion: 1, wines: [], settings: { lastBackupAt: null, lastChangeAt: null, firstUnsavedChangeAt: null } };
+  const old = await createVault(s0, PW, v1);
+  const text = serializeBackup(old.exportRecord());
+  const s = createMemoryStorage();
+  const restored = await restoreBackup(s, text, PW);
+  assert.equal(restored.data.schemaVersion, 2);
+  assert.ok(Array.isArray(restored.data.lots) && restored.data.caves.length === 1);
+  const again = await unlockVault(s, PW);
+  assert.equal(again.data.schemaVersion, 2);
+});

@@ -95,3 +95,11 @@ test('du plat au vin : seuls les vins en stock, à boire en premier, avec la rai
   assert.equal(DISHES.length, 6);
   assert.deepEqual(suggestForDish(d, 'inconnu', 2026), []);
 });
+
+test('accords et « jamais notés » : insensibles à la casse et aux accents', () => {
+  const { d, wines } = fixture();
+  const d2 = { ...d, wines: d.wines.map((w) => (w.id === wines.pom.id ? { ...w, grapes: ['PINOT noir'], appellation: 'pommard' } : w)) };
+  assert.ok(suggestForDish(d2, 'viande-rouge', 2026).some((s) => s.item.wine.id === wines.pom.id));
+  const p = tasteProfile(d2, 'grape');
+  assert.ok(!p.never.some((g) => g.toLowerCase() === 'pinot noir'));
+});

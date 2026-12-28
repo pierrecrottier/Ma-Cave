@@ -33,14 +33,10 @@ export function deleteCave(data, id, now = Date.now()) {
   if (!data.caves.some((c) => c.id === id)) fail('Cave introuvable.');
   if (caveStock(data, id) > 0) fail('Cette cave n\u2019est pas vide : transférez ou sortez d\u2019abord ses bouteilles.');
   if (data.caves.length === 1) fail('La dernière cave ne peut pas être supprimée : la cave doit rester vide mais existante.');
-  const placements = data.placements.filter((p) => p.caveId !== id);
-  const kept = new Set(placements.map((p) => p.id));
-  return touch({
-    ...data,
-    caves: data.caves.filter((c) => c.id !== id),
-    placements,
-    movements: data.movements.filter((m) => kept.has(m.placementId) && (m.toPlacementId == null || kept.has(m.toPlacementId))),
-  }, now);
+  if (data.placements.some((p) => p.caveId === id)) {
+    fail('Cette cave a servi : elle ne peut pas être supprimée, car l\u2019historique de ses bouteilles serait perdu. Renommez-la plutôt.');
+  }
+  return touch({ ...data, caves: data.caves.filter((c) => c.id !== id) }, now);
 }
 
 // ---------- stock (calculé) ----------

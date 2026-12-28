@@ -83,3 +83,31 @@ test('type deviné depuis le texte, rouge par défaut avec avertissement', () =>
   assert.deepEqual(plan.items.map((i) => i.wine.type), ['blanc sec', 'rosé', 'blanc effervescent', 'blanc moelleux', 'rouge']);
   assert.equal(plan.warnings.length, 1);
 });
+
+test('un guillemet au milieu d\'un champ ne devient pas une citation', () => {
+  const p = parseCsv('name,vintage\nCuvée 5" noire,2019\nAutre,2020\n');
+  assert.equal(p.rows.length, 2);
+  assert.equal(p.rows[0][0], 'Cuvée 5" noire');
+});
+
+test('première ligne vide : le séparateur est lu sur la première ligne non vide', () => {
+  const p = parseCsv('\n\nname,vintage\nA,2019\n');
+  assert.deepEqual(p.headers, ['name', 'vintage']);
+});
+
+test('millésime hors 1000–2999 rejeté ; date américaine ignorée avec avertissement ; commentaire sans note signalé', () => {
+  const p = parseCsv('name,vintage,rating,review,date\nA,9999,,,\nB,2020,4,ok,12/25/2020\nC,2020,,Très bon,\n');
+  const plan = buildImportPlan(emptyData(), p, { name: 0, vintage: 1, rating: 2, comment: 3, date: 4 });
+  assert.deepEqual(plan.rejected.map((r) => r.line), [2]);
+  assert.equal(plan.items[0].tasting.date, null);
+  assert.ok(plan.warnings.some((w) => w.line === 3 && /date/i.test(w.reason)));
+  assert.ok(plan.warnings.some((w) => w.line === 4 && /commentaire/i.test(w.reason)));
+  const d = applyImportPlan(emptyData(), plan, { caveId: emptyData().caves[0].id }, 5);
+  assert.deepEqual(validateData(d), []);
+});
+
+test('cépages importés : orthographe unifiée avec la liste connue', () => {
+  const p = parseCsv('name,grapes\nA,cabernet SAUVIGNON; merlot\n');
+  const plan = buildImportPlan(emptyData(), p, { name: 0, grapes: 1 });
+  assert.deepEqual(plan.items[0].wine.grapes, ['Cabernet sauvignon', 'Merlot']);
+});

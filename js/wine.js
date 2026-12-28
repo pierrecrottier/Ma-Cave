@@ -26,6 +26,7 @@ function mergeGrapes(list) {
   return out;
 }
 
+const trimText = (v) => (typeof v === 'string' ? v.trim() : v ?? '');
 const toIntOrNull = (v) => (v === '' || v === undefined || v === null ? null : v);
 
 export function newWine(fields = {}) {
@@ -42,7 +43,8 @@ function normalize(w) {
   return {
     ...w,
     name: typeof w.name === 'string' ? w.name.trim() : w.name,
-    producer: { name: '', address: '', ...(w.producer || {}) },
+    country: trimText(w.country), region: trimText(w.region), appellation: trimText(w.appellation),
+    producer: { name: trimText(w.producer?.name), address: trimText(w.producer?.address) },
     vintage: toIntOrNull(w.vintage),
     drinkFrom: toIntOrNull(w.drinkFrom),
     drinkTo: toIntOrNull(w.drinkTo),

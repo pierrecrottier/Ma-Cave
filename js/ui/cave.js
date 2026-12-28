@@ -1,5 +1,5 @@
 // Ma cave (C1) : recherche, filtres par clic, tri personnalisé, regroupement (région par défaut).
-import { h } from './dom.js';
+import { h, fill } from './dom.js';
 import { icon } from './icons.js';
 import { openSheet, chipGroup, wineRow, emptyState, topbar } from './widgets.js';
 import {
@@ -107,14 +107,14 @@ export function caveScreen(ctx) {
     summary.textContent = `${found.length} vin${found.length > 1 ? 's' : ''} · ${bottles} bouteille${bottles > 1 ? 's' : ''}`;
     const open = (id) => ctx.go('fiche', { wineId: id });
     if (!found.length) {
-      listBox.replaceChildren(ctx.data.wines.length
+      fill(listBox, ctx.data.wines.length
         ? h('div', {}, emptyState('Aucun vin ne correspond.', 'Essayez d’autres mots ou retirez des filtres.'),
           h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onClick: () => { view.filters = emptyFilters(); redraw(); } }, 'Réinitialiser la recherche')))
         : h('div', {}, emptyState('Aucun vin pour l’instant.', 'Ajoutez un premier vin à votre cave.'),
           h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onClick: () => ctx.go('addwine') }, 'Ajouter un vin'))));
       return;
     }
-    listBox.replaceChildren(...groups.map((g) => h('section', { class: 'group' },
+    fill(listBox, ...groups.map((g) => h('section', { class: 'group' },
       g.label ? h('h2', { class: 'group-head' }, h('span', {}, g.label), h('span', { class: 'group-count' }, `${g.wines} vin${g.wines > 1 ? 's' : ''} · ${g.bottles} bt.`)) : null,
       h('div', { class: 'list' }, g.items.map((i) => wineRow(i, {
         onOpen: open,

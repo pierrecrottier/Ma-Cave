@@ -193,3 +193,16 @@ test('casiersOfCave et casierContents : casiers connus d\'une cave et ce qu\'ils
   assert.deepEqual(casierContents(d, c1, 'c1').map((x) => [x.wine.id, x.qty]), [[wines.pau.id, 3]], 'insensible à la casse');
   assert.deepEqual(casierContents(d, c1, 'inconnu'), []);
 });
+
+test('deleteCave : une cave qui a servi n\'est jamais supprimée (le stock ne change pas)', () => {
+  const { d: d0, w, cave } = base();
+  let d = addCave(d0, { name: 'Cave B' }, 1);
+  const b = d.caves[1].id;
+  d = addEntry(d, entry(w, cave), 2);
+  const placementId = d.placements[0].id;
+  const total = wineStock(d, w.id);
+  d = transfer(d, { placementId, qty: total, toCaveId: b, toCasier: 'X1' }, 3);
+  assert.equal(caveStock(d, cave), 0);
+  assert.throws(() => deleteCave(d, cave, 4), /a servi/);
+  assert.equal(wineStock(d, w.id), total);
+});

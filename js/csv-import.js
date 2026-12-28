@@ -1,6 +1,7 @@
 // Import CSV (Vivino ou autre) : l'utilisateur choisit les colonnes, voit un aperçu avec doublons et lignes rejetées,
 // puis valide. Les en-têtes réels de Vivino ne sont pas connus : rien n'est supposé, on ne fait que proposer.
-import { newWine, addWine } from './wine.js';
+import { newWine, addWine, canonicalGrape } from './wine.js';
+import { knownGrapes } from './grapes.js';
 import { addEntry } from './cellar.js';
 import { addTasting } from './tasting.js';
 import { fold, localDay } from './util.js';
@@ -24,7 +25,7 @@ export const FIELDS = [
 
 export function parseCsv(text) {
   const src = String(text).replace(/^\uFEFF/, '');
-  const first = src.split(/\r?\n/, 1)[0];
+  const first = src.split(/\r?\n/).find((l) => l.trim() !== '') ?? '';
   const delim = [';', '\t', ','].map((d) => [d, first.split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
   const records = [];
   let row = []; let field = ''; let quoted = false;
@@ -32,7 +33,7 @@ export function parseCsv(text) {
     const c = src[i];
     if (quoted) {
       if (c === '"') { if (src[i + 1] === '"') { field += '"'; i++; } else quoted = false; } else field += c;
-    } else if (c === '"') quoted = true;
+    } else if (c === '"' && field === '') quoted = true;
     else if (c === delim) { row.push(field); field = ''; }
     else if (c === '\n' || c === '\r') {
       if (c === '\r' && src[i + 1] === '\n') i++;
@@ -82,7 +83,7 @@ function parseDay(text) {
   let m = t.match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (m) return `${m[1]}-${m[2]}-${m[3]}`;
   m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
-  if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  if (m && Number(m[2]) >= 1 && Number(m[2]) <= 12 && Number(m[1]) >= 1 && Number(m[1]) <= 31) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
   return null;
 }
 
@@ -91,6 +92,7 @@ export function buildImportPlan(data, parsed, mapping) {
   const key = (name, vintage, producer) => `${fold(name)}|${vintage ?? ''}|${fold(producer)}`;
   const seen = new Set(data.wines.map((w) => key(w.name, w.vintage, w.producer?.name)));
   const plan = { items: [], duplicates: [], rejected: [], warnings: [] };
+  const known = knownGrapes(data.wines);
 
   parsed.rows.forEach((row, index) => {
     const line = index + 2; // la ligne 1 contient les en-têtes
@@ -101,7 +103,7 @@ export function buildImportPlan(data, parsed, mapping) {
     const rawVintage = cell(row, 'vintage');
     let vintage = null;
     if (rawVintage && !/^(n\.?\s?v\.?|non millesime|sans millesime)$/i.test(fold(rawVintage))) {
-      if (!/^\d{4}$/.test(rawVintage)) { plan.rejected.push({ line, reason: `Millésime illisible (« ${rawVintage} »).` }); return; }
+      if (!/^\d{4}$/.test(rawVintage) || Number(rawVintage) < 1000 || Number(rawVintage) > 2999) { plan.rejected.push({ line, reason: `Millésime illisible (« ${rawVintage} »).` }); return; }
       vintage = Number(rawVintage);
     }
 
@@ -129,17 +131,22 @@ export function buildImportPlan(data, parsed, mapping) {
     if (rawRating) {
       const r = Number(rawRating);
       if (Number.isFinite(r) && r > 0 && r <= 5) {
-        tasting = { rating: r, comment: cell(row, 'comment'), date: parseDay(cell(row, 'date')) };
+        const rawDate = cell(row, 'date');
+        const day = parseDay(rawDate);
+        if (rawDate && !day) warn(`Date illisible (« ${rawDate} ») : la date du jour est utilisée.`);
+        tasting = { rating: r, comment: cell(row, 'comment'), date: day };
       } else {
         warn(`La note (${cell(row, 'rating')}) n\u2019est pas comprise entre 0,5 et 5 : elle est ignorée.`);
       }
+    } else if (cell(row, 'comment')) {
+      warn('Commentaire sans note : il est ignoré.');
     }
 
     const wine = newWine({
       name, type, vintage,
       producer: { name: producer, address: '' },
       region: cell(row, 'region'), country: cell(row, 'country'), appellation: cell(row, 'appellation'),
-      grapes: cell(row, 'grapes').split(/[,;/]/).map((g) => g.trim()).filter(Boolean),
+      grapes: cell(row, 'grapes').split(/[,;/]/).map((g) => g.trim()).filter(Boolean).map((g) => canonicalGrape(g, known)),
     });
     plan.items.push({ line, wine, quantity, tasting });
   });

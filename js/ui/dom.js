@@ -20,6 +20,12 @@ function append(el, children) {
   }
 }
 
+/** Remplace le contenu d'un élément ; null et false sont ignorés (replaceChildren natif écrirait « null »). */
+export function fill(el, ...children) {
+  el.replaceChildren();
+  append(el, children);
+}
+
 export function mount(root, ...children) {
   root.replaceChildren();
   append(root, children);

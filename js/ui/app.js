@@ -39,9 +39,10 @@ export async function startApp(root, { storage, onCreated = () => {}, now = () =
   let stack = [];
   let session = {};
   let view = freshView();
+  let writes = Promise.resolve();
 
   const autoLock = createAutoLock({ now, onLock: () => lock() });
-  for (const ev of ACTIVITY_EVENTS) document.addEventListener(ev, () => { if (vault) autoLock.touch(); }, { passive: true, capture: true });
+  for (const ev of ACTIVITY_EVENTS) document.addEventListener(ev, () => { if (vault && !autoLock.check()) autoLock.touch(); }, { passive: true, capture: true });
   for (const ev of ['visibilitychange', 'focus', 'pageshow']) {
     window.addEventListener(ev, () => { if (vault && !document.hidden) autoLock.check(); });
   }
@@ -51,7 +52,7 @@ export async function startApp(root, { storage, onCreated = () => {}, now = () =
   function lock(notice = '') {
     if (vault) vault.lock();
     vault = null; stack = []; session = {}; view = freshView();
-    document.querySelectorAll('dialog').forEach((d) => d.close());
+    document.querySelectorAll('dialog').forEach((d) => { d.close(); d.remove(); });
     showUnlock(notice);
   }
 
@@ -79,10 +80,15 @@ export async function startApp(root, { storage, onCreated = () => {}, now = () =
     get view() { return view; },
     now,
     reminder: () => needsBackupReminder(vault.data, now()),
-    async update(fn) {
-      const next = fn(vault.data);
-      await save(next);
-      return next;
+    // Les écritures passent l'une après l'autre : deux appuis rapprochés ne se télescopent jamais.
+    update(fn) {
+      const run = writes.then(async () => {
+        const next = fn(vault.data);
+        await save(next);
+        return next;
+      });
+      writes = run.catch(() => {});
+      return run;
     },
     go(name, params = {}) { stack.push({ name, params }); history.pushState({ n: stack.length }, ''); render(); },
     back() { if (stack.length > 1) { stack.pop(); render(); } else ctx.tab('home'); },
@@ -103,7 +109,10 @@ export async function startApp(root, { storage, onCreated = () => {}, now = () =
     },
   };
 
-  window.addEventListener('popstate', () => { if (vault && stack.length > 1) { stack.pop(); render(); } });
+  window.addEventListener('popstate', () => {
+    document.querySelectorAll('dialog[open]').forEach((d) => d.close());
+    if (vault && stack.length > 1) { stack.pop(); render(); }
+  });
 
   const ROUTES = {
     home: homeScreen, cave: caveScreen, notations: notationsScreen,
@@ -166,7 +175,7 @@ export async function startApp(root, { storage, onCreated = () => {}, now = () =
           opened(v);
         } catch (e) { throw friendly(e); }
       },
-      onRestore: () => showRestore(false, showCreate),
+      onRestore: () => showRestore(false, () => showCreate()),
     }));
   }
 
@@ -185,13 +194,13 @@ export async function startApp(root, { storage, onCreated = () => {}, now = () =
           opened(v);
         } catch (e) { throw friendly(e); }
       },
-      onRestore: () => showRestore(true, showUnlock),
+      onRestore: () => showRestore(true, () => showUnlock()),
     }));
   }
 
   function showRestore(replacing, back) {
     mount(root, restoreScreen({
-      replacing, onBack: back,
+      replacing, onBack: () => back(),
       onRestore: async (text, password) => {
         try { opened(await restoreBackup(storage, text, password)); } catch (e) { throw friendly(e); }
       },

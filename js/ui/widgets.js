@@ -149,13 +149,17 @@ export function tabs(options, value, onChange) {
 
 /** Exécute une action en affichant son erreur dans `errBox` (texte simple, rôle alerte). */
 export async function guarded(errBox, fn) {
+  if (errBox.dataset.busy) return undefined; // un deuxième appui pendant l'enregistrement est ignoré
+  errBox.dataset.busy = '1';
   errBox.textContent = '';
-  try { return await fn(); } catch (e) { errBox.textContent = e && e.message ? e.message : 'Une erreur est survenue.'; return undefined; }
+  try { return await fn(); } catch (e) { errBox.textContent = e && e.message ? e.message : 'Une erreur est survenue.'; return undefined; } finally { delete errBox.dataset.busy; }
 }
 
 /** Note sur 5 par demi-points (curseur accessible). Renvoie { element, get() }. */
 export function ratingInput(initial = 4) {
-  const input = h('input', { type: 'range', min: '0.5', max: '5', step: '0.5', value: String(initial), 'aria-label': 'Note sur 5' });
+  // Une note importée (par exemple 3,7) garde sa valeur : le pas passe à 0,1 si elle n'est pas un demi-point.
+  const step = (initial * 2) % 1 === 0 ? '0.5' : '0.1';
+  const input = h('input', { type: 'range', min: '0.5', max: '5', step, value: String(initial), 'aria-label': 'Note sur 5' });
   const text = h('output', { class: 'rating-text', 'aria-live': 'polite' });
   const show = () => { text.textContent = ratingText(Number(input.value)); };
   input.addEventListener('input', show);

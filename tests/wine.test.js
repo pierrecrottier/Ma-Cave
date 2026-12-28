@@ -92,3 +92,8 @@ test('firstUnsavedChangeAt garde la plus ancienne modification non sauvegardée'
   assert.equal(d.settings.firstUnsavedChangeAt, 100);
   assert.equal(d.settings.lastChangeAt, 200);
 });
+
+test('les textes de la fiche sont nettoyés : espaces en trop retirés (région, appellation, pays, producteur)', () => {
+  const w = newWine({ name: ' Vin ', region: 'Bordeaux ', appellation: ' Pommard', country: 'France ', producer: { name: ' Dom ', address: ' 1 rue ' } });
+  assert.deepEqual([w.region, w.appellation, w.country, w.producer.name, w.producer.address], ['Bordeaux', 'Pommard', 'France', 'Dom', '1 rue']);
+});
