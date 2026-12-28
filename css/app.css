@@ -1,0 +1,56 @@
+:root {
+  --acc: #7A1F35;
+  --acc-soft: #F3E3E6;
+  --bg: #F7F3EE;
+  --ink: #231A1C;
+  --muted: #665A5D;
+  --line: #E4DACF;
+  --field: #8F8279;
+  --gold: #B7791F;
+  --ok: #2F6B3B;
+  --err: #A32424;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --r-btn: 12px;
+  --r-card: 14px;
+  --r-chip: 999px;
+  --r-field: 10px;
+}
+
+body[data-platform="android"] {
+  --r-btn: 20px;
+  --r-card: 16px;
+  --r-field: 6px;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.4;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+h1, h2, h3 { font-family: var(--serif); font-weight: 600; margin: 0; }
+
+button, input, select, textarea { font: inherit; color: inherit; }
+
+button { cursor: pointer; }
+
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+.hidden { display: none !important; }
