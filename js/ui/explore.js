@@ -3,7 +3,8 @@ import { h, fill } from './dom.js';
 import { icon } from './icons.js';
 import { topbar, field, chipGroup, guarded, footer, section, confirmDialog, tabs, bar, pill, wineRow, emptyState } from './widgets.js';
 import { addWish, deleteWish } from '../wishes.js';
-import { totals, stockBy, stockByCave, regionTiles, foreignTiles, winesInRegion, unmappedBottles, tasteProfile } from '../stats.js';
+import { totals, stockBy, stockByCave, regionTiles, foreignTiles, winesInRegion, unmappedBottles, tasteProfile, scopeCategory } from '../stats.js';
+import { CATEGORY_TABS } from './cave.js';
 import { listRef, correctRef, resetRef } from '../referentiel.js';
 import { suggestForDish } from '../plat.js';
 import { DISHES } from '../data/referentiel.js';
@@ -43,21 +44,26 @@ export function wishesScreen(ctx) {
 
 export function statsScreen(ctx) {
   const v = ctx.view.stats;
-  const t = totals(ctx.data);
+  const category = v.category ?? 'tous';
+  const scoped = scopeCategory(ctx.data, category);
+  const wines = scopeCategory(ctx.data, 'vin');
+  const t = totals(scoped);
   const redraw = () => ctx.replace('stats');
   let body;
   if (v.tab === 'repartition') {
-    const rows = v.by === 'cave' ? stockByCave(ctx.data) : stockBy(ctx.data, v.by);
+    const rows = v.by === 'cave' ? stockByCave(scoped) : stockBy(scoped, v.by);
     const max = Math.max(1, ...rows.map((r) => r.count));
     body = h('div', { class: 'stack' },
       chipGroup({ options: [{ value: 'type', label: 'Par type' }, { value: 'region', label: 'Par région' }, { value: 'cave', label: 'Par cave' }], value: v.by, label: 'Répartition', onChange: (b) => { v.by = b; redraw(); } }).element,
       rows.length ? h('ul', { class: 'plain bars' }, rows.map((r) => h('li', { class: 'bar-row' }, h('span', {}, r.label), bar((r.count / max) * 100), h('strong', {}, String(r.count))))) : emptyState('Aucune bouteille en cave.'),
       h('p', { class: 'field-hint' }, 'Répartition du stock uniquement. Aucune valeur d’achat n’est calculée ni affichée.'));
+  } else if (category === 'spiritueux') {
+    body = emptyState('La carte ne concerne que les vins.', 'Choisissez « Vins » ou « Tous » pour la voir. La répartition par région des spiritueux est dans l’onglet Répartition.');
   } else {
-    const tiles = regionTiles(ctx.data);
-    const abroad = foreignTiles(ctx.data);
-    const other = unmappedBottles(ctx.data);
-    const selected = v.region ? winesInRegion(ctx.data, v.region) : [];
+    const tiles = regionTiles(wines);
+    const abroad = foreignTiles(wines);
+    const other = unmappedBottles(wines);
+    const selected = v.region ? winesInRegion(wines, v.region) : [];
     const tileButton = (tile, position = '') => h('button', {
       class: `region${position}${tile.bottles ? ' has' : ''}${v.region === tile.region ? ' on' : ''}`, type: 'button', 'aria-pressed': String(v.region === tile.region),
       'aria-label': `${tile.region} : ${plural(tile.bottles, 'bouteille')}`, onClick: () => { v.region = v.region === tile.region ? null : tile.region; redraw(); },
@@ -73,8 +79,9 @@ export function statsScreen(ctx) {
         : h('p', { class: 'muted' }, 'Aucune bouteille dans cette région.')) : null);
   }
   return h('main', { class: 'screen' }, topbar('Stats et carte', { onBack: ctx.back }),
+    tabs(CATEGORY_TABS, category, (c) => { v.category = c; v.region = null; redraw(); }),
     tabs([{ value: 'repartition', label: 'Répartition' }, { value: 'carte', label: 'Carte' }], v.tab, (tab) => { v.tab = tab; redraw(); }),
-    h('div', { class: 'card totals' }, h('strong', { class: 'big' }, String(t.bottles)), h('span', {}, `${t.bottles > 1 ? 'bouteilles' : 'bouteille'} · ${plural(t.wines, 'vin')} · ${plural(t.caves, 'cave')}`)),
+    h('div', { class: 'card totals' }, h('strong', { class: 'big' }, String(t.bottles)), h('span', {}, `${t.bottles > 1 ? 'bouteilles' : 'bouteille'} · ${category === 'spiritueux' ? `${t.wines} spiritueux` : category === 'tous' ? plural(t.wines, 'article') : plural(t.wines, 'vin')} · ${plural(t.caves, 'cave')}`)),
     body, footer());
 }
 
@@ -98,13 +105,17 @@ function filtersForGroup(by, label) {
 
 export function profileScreen(ctx) {
   const v = ctx.view.profile;
-  const p = tasteProfile(ctx.data, v.by);
+  const category = v.category ?? 'tous';
+  const kinds = category === 'spiritueux' ? PROFILE_BY.filter((o) => o.value !== 'grape') : PROFILE_BY;
+  if (!kinds.some((o) => o.value === v.by)) v.by = 'type';
+  const p = tasteProfile(scopeCategory(ctx.data, category), v.by);
   const rows = p.rows.slice().sort((a, b) => (v.sort === 'count' ? b.count - a.count || b.avg - a.avg : b.avg - a.avg || b.count - a.count));
-  const toCave = (label) => { ctx.view.cave.filters = filtersForGroup(v.by, label); ctx.tab('cave'); };
+  const toCave = (label) => { ctx.view.cave.filters = { ...filtersForGroup(v.by, label), category }; ctx.tab('cave'); };
   return h('main', { class: 'screen' }, topbar('Profil de goût', { onBack: ctx.back }),
     h('p', { class: 'lead' }, 'Moyenne de vos notes, y compris les vins dégustés hors cave.'),
+    tabs(CATEGORY_TABS, category, (c) => { v.category = c; ctx.replace('profile'); }),
     h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Regrouper par'),
-      chipGroup({ options: PROFILE_BY, value: v.by, label: 'Regrouper par', onChange: (b) => { v.by = b; ctx.replace('profile'); } }).element),
+      chipGroup({ options: kinds, value: v.by, label: 'Regrouper par', onChange: (b) => { v.by = b; ctx.replace('profile'); } }).element),
     tabs([{ value: 'avg', label: 'Meilleure moyenne' }, { value: 'count', label: 'Plus de vins' }], v.sort, (s) => { v.sort = s; ctx.replace('profile'); }),
     rows.length
       ? h('ul', { class: 'plain bars' }, rows.map((r) => h('li', {}, h('button', { class: 'bar-row link-row', type: 'button', onClick: () => toCave(r.label) },

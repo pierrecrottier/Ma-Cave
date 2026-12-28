@@ -4,6 +4,15 @@ export const WINE_TYPES = [
   'rosé', 'rosé moelleux', 'rosé effervescent',
 ];
 
+export const CATEGORIES = ['vin', 'spiritueux'];
+export const SPIRIT_KINDS = ['gin', 'whisky', 'rhum', 'cognac et armagnac', 'vodka', 'tequila et mezcal', 'liqueur', 'autre spiritueux'];
+
+/** Un vin enregistré avant l'arrivée des catégories (sans champ) est un vin. */
+export const categoryOf = (w) => (w?.category === 'spiritueux' ? 'spiritueux' : 'vin');
+export const typesFor = (category) => (category === 'spiritueux' ? SPIRIT_KINDS : WINE_TYPES);
+/** Millésime affiché : « NM » pour un vin sans année ; rien pour un spiritueux sans année. */
+export const vintageText = (w) => (w.vintage != null ? String(w.vintage) : categoryOf(w) === 'vin' ? 'NM' : '');
+
 const fold = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 
 /** Orthographe unifiée d'un cépage : celle déjà connue si elle existe, sinon première lettre en majuscule. */
@@ -32,23 +41,35 @@ const toIntOrNull = (v) => (v === '' || v === undefined || v === null ? null : v
 export function newWine(fields = {}) {
   return normalize({
     id: globalThis.crypto.randomUUID(),
-    name: '', type: 'rouge', country: '', region: '', appellation: '',
+    name: '', category: 'vin', type: 'rouge', country: '', region: '', appellation: '',
     producer: { name: '', address: '' },
-    vintage: null, grapes: [], drinkFrom: null, drinkTo: null,
+    vintage: null, grapes: [], drinkFrom: null, drinkTo: null, abv: null, age: null,
     ...fields,
   });
 }
 
+/** Nombre décimal saisi à la française (« 43,5 ») ; vide = null ; illisible = NaN (refusé par la validation). */
+const toNumberOrNull = (v) => {
+  if (v === '' || v === undefined || v === null) return null;
+  if (typeof v === 'number') return v;
+  const t = String(v).trim().replace(',', '.').replace(/\s*%$/, '');
+  return t !== '' && /^\d+(\.\d+)?$/.test(t) ? Number(t) : NaN;
+};
+
 function normalize(w) {
+  const spirit = categoryOf(w) === 'spiritueux';
   return {
     ...w,
+    category: spirit ? 'spiritueux' : 'vin',
+    abv: spirit ? toNumberOrNull(w.abv) : null,
+    age: spirit ? toIntOrNull(w.age) : null,
     name: typeof w.name === 'string' ? w.name.trim() : w.name,
     country: trimText(w.country), region: trimText(w.region), appellation: trimText(w.appellation),
     producer: { name: trimText(w.producer?.name), address: trimText(w.producer?.address) },
     vintage: toIntOrNull(w.vintage),
-    drinkFrom: toIntOrNull(w.drinkFrom),
-    drinkTo: toIntOrNull(w.drinkTo),
-    grapes: mergeGrapes(w.grapes),
+    drinkFrom: spirit ? null : toIntOrNull(w.drinkFrom),
+    drinkTo: spirit ? null : toIntOrNull(w.drinkTo),
+    grapes: spirit ? [] : mergeGrapes(w.grapes),
   };
 }
 
@@ -64,7 +85,12 @@ const isYear = (v) => Number.isInteger(v) && v >= 1000 && v <= 2999;
 export function validateWine(w) {
   const errors = [];
   if (typeof w.name !== 'string' || w.name.trim() === '') errors.push('Le nom du vin est obligatoire.');
-  if (!WINE_TYPES.includes(w.type)) errors.push('Choisissez un type de vin.');
+  const spirit = categoryOf(w) === 'spiritueux';
+  if (!typesFor(spirit ? 'spiritueux' : 'vin').includes(w.type)) errors.push(spirit ? 'Choisissez un genre de spiritueux.' : 'Choisissez un type de vin.');
+  if (spirit) {
+    if (w.abv !== null && !(Number.isFinite(w.abv) && w.abv > 0 && w.abv <= 100)) errors.push('Le degré d\u2019alcool doit être compris entre 0 et 100 %.');
+    if (w.age !== null && !(Number.isInteger(w.age) && w.age >= 0 && w.age <= 100)) errors.push('L\u2019âge doit être un nombre entier d\u2019années.');
+  }
   if (w.vintage !== null && !isYear(w.vintage)) errors.push('Le millésime doit être une année, par exemple 2018.');
   for (const [key, label] of [['drinkFrom', 'de'], ['drinkTo', 'à']]) {
     if (w[key] !== null && !isYear(w[key])) errors.push(`La période de dégustation (${label}) doit être une année.`);

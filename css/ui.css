@@ -351,3 +351,7 @@ dialog.sheet.center .sheet-body { padding: 24px 20px 12px; max-height: none; }
 /* carte : régions et pays étrangers du référentiel */
 .map-foreign { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .map-foreign .region { min-height: 64px; }
+
+/* spiritueux */
+[hidden] { display: none !important; }
+.row.wine.spirit { border-left-color: #2F6F73; }

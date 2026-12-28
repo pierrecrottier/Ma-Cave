@@ -26,8 +26,8 @@ const freshView = () => ({
   cave: defaultCaveView(),
   notations: { kind: 'all' },
   export: { loved: true, have: true, quantities: false, minRating: 4 },
-  stats: { tab: 'repartition', by: 'type', region: null },
-  profile: { by: 'grape', sort: 'avg' },
+  stats: { tab: 'repartition', by: 'type', region: null, category: 'tous' },
+  profile: { by: 'grape', sort: 'avg', category: 'tous' },
   ref: { kind: 'grapes', name: null, edit: false },
   dish: { dish: null },
 });

@@ -5,6 +5,7 @@ import { topbar, section, pill, tabs, confirmDialog, guarded, ratingText, footer
 import { wineStock, wineLocations, lotsOfWine, movementsOfWine, cancelMovement } from '../cellar.js';
 import { drinkStatus, tastingsOfWine, averageRating, deleteTasting } from '../tasting.js';
 import { typeLabel } from '../query.js';
+import { categoryOf, vintageText } from '../wine.js';
 import { formatDay, formatRating, casierLabel } from '../util.js';
 
 const REASON = { bu: 'Bu', offert: 'Offert', vendu: 'Vendu', casse: 'Cassé', transfert: 'Transfert' };
@@ -39,7 +40,8 @@ export function ficheScreen(ctx, { wineId, tab = 'fiche' }) {
   const w = ctx.data.wines.find((x) => x.id === wineId);
   if (!w) return h('main', { class: 'screen' }, topbar('Fiche du vin', { onBack: ctx.back }), emptyState('Ce vin n’existe plus.'));
   const stock = wineStock(ctx.data, wineId);
-  const status = drinkStatus(w, ctx.year);
+  const spirit = categoryOf(w) === 'spiritueux';
+  const status = spirit ? 'inconnu' : drinkStatus(w, ctx.year);
   const rating = averageRating(ctx.data, wineId);
   const errors = h('p', { class: 'error', role: 'alert' });
   const refresh = () => ctx.replace('fiche', { wineId, tab });
@@ -55,7 +57,7 @@ export function ficheScreen(ctx, { wineId, tab = 'fiche' }) {
   const head = h('div', { class: 'fiche-head' }, photo,
     h('div', {},
       h('h2', { class: 'fiche-name' }, w.name),
-      h('p', { class: 'muted' }, [w.appellation, w.vintage ?? 'NM'].filter(Boolean).join(' · ')),
+      h('p', { class: 'muted' }, [w.appellation, vintageText(w)].filter(Boolean).join(' · ')),
       h('div', { class: 'pills' }, h('span', { class: 'pill type' }, typeLabel(w.type)), statusPill)));
 
   const actions = h('div', { class: 'actions-block' },
@@ -73,9 +75,11 @@ export function ficheScreen(ctx, { wineId, tab = 'fiche' }) {
     body = h('div', {},
       cardSection('Informations', null, h('dl', { class: 'infos' },
         infoRow('Pays · région', [w.country, w.region].filter(Boolean).join(' · ')),
-        infoRow('Cépages', w.grapes.join(', ')),
-        infoRow('Producteur', [w.producer.name, w.producer.address].filter(Boolean).join(' — ')),
-        infoRow('À boire', w.drinkFrom || w.drinkTo ? `${w.drinkFrom ?? '…'} à ${w.drinkTo ?? '…'} (inclus)` : ''))),
+        spirit ? null : infoRow('Cépages', w.grapes.join(', ')),
+        infoRow(spirit ? 'Distillerie · marque' : 'Producteur', [w.producer.name, w.producer.address].filter(Boolean).join(' — ')),
+        spirit ? infoRow('Degré d’alcool', w.abv != null ? `${String(w.abv).replace('.', ',')} %` : '') : null,
+        spirit ? infoRow('Âge', w.age != null ? `${w.age} an${w.age > 1 ? 's' : ''}` : '') : null,
+        spirit ? null : infoRow('À boire', w.drinkFrom || w.drinkTo ? `${w.drinkFrom ?? '…'} à ${w.drinkTo ?? '…'} (inclus)` : ''))),
       cardSection('Où sont mes bouteilles ?', locations.length ? `${stock} en stock` : '',
         locations.length
           ? h('ul', { class: 'plain' }, locations.map((l) => h('li', { class: 'loc' },

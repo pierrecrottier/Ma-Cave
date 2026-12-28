@@ -13,7 +13,7 @@ export function suggestForDish(data, dishId, year = new Date().getFullYear()) {
   const apps = new Map(listRef(data, 'appellations').map((a) => [fold(a.name), a]));
   const out = [];
   for (const item of buildItems(data, year)) {
-    if (item.stock <= 0) continue;
+    if (item.stock <= 0 || item.category !== 'vin') continue;
     const via = [];
     const app = apps.get(fold(item.wine.appellation));
     if (app?.pairings.includes(dishId)) via.push(`l\u2019appellation ${item.wine.appellation}`);

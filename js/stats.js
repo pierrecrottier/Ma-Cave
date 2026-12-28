@@ -4,6 +4,23 @@ import { caveStock } from './cellar.js';
 import { knownGrapes } from './grapes.js';
 import { REGIONS_REF } from './data/referentiel.js';
 import { collatorFr, fold } from './util.js';
+import { categoryOf } from './wine.js';
+
+/** Les mêmes données, limitées à une catégorie (« tous » = rien n'est retiré) : toutes les statistiques s'en servent. */
+export function scopeCategory(data, category) {
+  if (!category || category === 'tous') return data;
+  const wines = data.wines.filter((w) => categoryOf(w) === category);
+  const wineIds = new Set(wines.map((w) => w.id));
+  const lots = data.lots.filter((l) => wineIds.has(l.wineId));
+  const lotIds = new Set(lots.map((l) => l.id));
+  const placements = data.placements.filter((p) => lotIds.has(p.lotId));
+  const placementIds = new Set(placements.map((p) => p.id));
+  return {
+    ...data, wines, lots, placements,
+    movements: data.movements.filter((m) => placementIds.has(m.placementId)),
+    tastings: data.tastings.filter((t) => wineIds.has(t.wineId)),
+  };
+}
 
 export function totals(data) {
   const items = buildItems(data).filter((i) => i.stock > 0);

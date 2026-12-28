@@ -1,7 +1,7 @@
 // Recherche, filtres, tri et regroupement de la liste des vins (écran « Ma cave »).
 import { wineStock, wineLocations, isOffCellar, lotsOfWine } from './cellar.js';
 import { drinkStatus, averageRating } from './tasting.js';
-import { WINE_TYPES } from './wine.js';
+import { WINE_TYPES, SPIRIT_KINDS, categoryOf } from './wine.js';
 
 export const VINTAGE_BUCKETS = [
   { id: 'avant-2018', label: 'Avant 2018' },
@@ -27,8 +27,10 @@ export function buildItems(data, year = new Date().getFullYear()) {
     const locations = wineLocations(data, wine.id);
     const lots = lotsOfWine(data, wine.id);
     const rating = averageRating(data, wine.id);
+    const category = categoryOf(wine);
     return {
       wine,
+      category,
       stock: wineStock(data, wine.id),
       locations,
       caveIds: [...new Set(locations.map((l) => l.caveId))],
@@ -37,7 +39,7 @@ export function buildItems(data, year = new Date().getFullYear()) {
       rating,
       lastEntry: lots.length ? lots.map((l) => l.date).sort().at(-1) : null,
       offCellar: isOffCellar(data, wine.id),
-      text: fold([wine.name, wine.appellation, wine.region, wine.country, wine.producer?.name, wine.grapes.join(' '), wine.vintage ?? '', wine.type].join(' ')),
+      text: fold([wine.name, wine.appellation, wine.region, wine.country, wine.producer?.name, wine.grapes.join(' '), wine.vintage ?? '', wine.type, category === 'spiritueux' ? 'spiritueux' : ''].join(' ')),
     };
   });
 }
@@ -48,6 +50,7 @@ export function applyFilters(items, f) {
   const words = fold(f.q).split(/\s+/).filter(Boolean);
   const grapesF = f.grapes.map(fold);
   return items.filter((i) => {
+    if (f.category && f.category !== 'tous' && i.category !== f.category) return false;
     if (f.scope === 'cave' && i.stock <= 0) return false;
     if (f.scope === 'hors-cave' && !i.offCellar) return false;
     if (!words.every((w) => i.text.includes(w))) return false;
@@ -117,7 +120,7 @@ export function facetValues(items, key) {
   }[key];
   const set = new Set(items.flatMap(pick).filter(Boolean));
   const list = [...set];
-  return key === 'type' ? WINE_TYPES.filter((t) => set.has(t)) : list.sort((a, b) => collator.compare(a, b));
+  return key === 'type' ? [...WINE_TYPES, ...SPIRIT_KINDS].filter((t) => set.has(t)) : list.sort((a, b) => collator.compare(a, b));
 }
 
 export function queryWines(data, { filters, sort, group = 'region', year } = {}) {
@@ -125,7 +128,7 @@ export function queryWines(data, { filters, sort, group = 'region', year } = {})
   return groupItems(sortItems(applyFilters(items, filters), sort), group);
 }
 
-export const emptyFilters = () => ({ q: '', types: [], regions: [], grapes: [], vintages: [], caves: [], casiers: [], statuses: [], scope: 'cave' });
+export const emptyFilters = () => ({ q: '', types: [], regions: [], grapes: [], vintages: [], caves: [], casiers: [], statuses: [], scope: 'cave', category: 'tous' });
 
 /** Nombre de critères actifs (hors texte de recherche) : pour le badge du bouton Filtres. */
 export function activeFilterCount(f) {

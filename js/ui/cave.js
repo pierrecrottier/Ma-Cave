@@ -1,13 +1,17 @@
 // Ma cave (C1) : recherche, filtres par clic, tri personnalisé, regroupement (région par défaut).
 import { h, fill } from './dom.js';
 import { icon } from './icons.js';
-import { openSheet, chipGroup, wineRow, emptyState, topbar } from './widgets.js';
+import { openSheet, chipGroup, wineRow, emptyState, topbar, tabs } from './widgets.js';
 import {
   buildItems, applyFilters, sortItems, groupItems, facetValues, typeLabel, emptyFilters, activeFilterCount, VINTAGE_BUCKETS,
 } from '../query.js';
 import { STATUS_LABELS } from '../tasting.js';
 
 export const DEFAULT_SORT = { key: 'appellation', dir: 'asc' };
+export const CATEGORY_TABS = [{ value: 'tous', label: 'Tous' }, { value: 'vin', label: 'Vins' }, { value: 'spiritueux', label: 'Spiritueux' }];
+const UNITS = { tous: ['article', 'articles'], vin: ['vin', 'vins'], spiritueux: ['spiritueux', 'spiritueux'] };
+const unit = (category, n) => UNITS[category ?? 'tous'][n > 1 ? 1 : 0];
+
 export const defaultCaveView = () => ({ filters: emptyFilters(), sort: { ...DEFAULT_SORT }, group: 'region' });
 
 const SORT_KEYS = [
@@ -35,7 +39,8 @@ function filterSheet(ctx, view, items, done) {
   const caveOptions = ctx.data.caves.map((c) => ({ value: c.id, label: c.name }));
   const groups = {};
   const count = h('span', {});
-  const refresh = () => { count.textContent = `Voir ${applyFilters(items, draft).length} vin${applyFilters(items, draft).length > 1 ? 's' : ''}`; };
+  const refresh = () => { const n = applyFilters(items, draft).length; count.textContent = `Voir ${n} ${unit(draft.category, n)}`; };
+  const spirits = draft.category === 'spiritueux';
   const make = (key, options, label, multi = true) => {
     const g = chipGroup({ options, value: draft[key], multi, label, onChange: (v) => { draft[key] = v; refresh(); } });
     groups[key] = g;
@@ -47,17 +52,17 @@ function filterSheet(ctx, view, items, done) {
       make('scope', [{ value: 'cave', label: 'Dans ma cave' }, { value: 'hors-cave', label: 'Hors cave' }, { value: 'all', label: 'Tous' }], 'Afficher', false),
       make('types', opts(facetValues(items, 'type'), typeLabel), 'Type'),
       make('regions', opts(facetValues(items, 'region')), 'Région'),
-      make('grapes', opts(facetValues(items, 'grape')), 'Cépage'),
+      spirits ? null : make('grapes', opts(facetValues(items, 'grape')), 'Cépage'),
       make('vintages', VINTAGE_BUCKETS.map((b) => ({ value: b.id, label: b.label })), 'Millésime'),
       ctx.data.caves.length > 1 ? make('caves', caveOptions, 'Cave') : null,
       make('casiers', opts(facetValues(items, 'casier')), 'Casier'),
-      make('statuses', Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label })), 'Période de dégustation'),
+      spirits ? null : make('statuses', Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label })), 'Période de dégustation'),
     ];
     refresh();
     return h('div', { class: 'stack' }, sections,
       h('div', { class: 'sticky-actions' },
         h('button', { class: 'btn', type: 'button', onClick: () => {
-          Object.assign(draft, { ...emptyFilters(), q: draft.q });
+          Object.assign(draft, { ...emptyFilters(), q: draft.q, category: draft.category });
           for (const [key, g] of Object.entries(groups)) g.set(key === 'scope' ? 'cave' : []);
           refresh();
         } }, 'Réinitialiser'),
@@ -92,6 +97,8 @@ function sortSheet(view, done) {
 export function caveScreen(ctx) {
   const view = ctx.view.cave;
   const items = buildItems(ctx.data, ctx.year);
+  const category = view.filters.category ?? 'tous';
+  const scoped = category === 'tous' ? items : items.filter((i) => i.category === category);
   const redraw = () => ctx.replace('cave');
 
   const q = h('input', { type: 'search', value: view.filters.q, placeholder: 'Chercher…', 'aria-label': 'Chercher dans ma cave', autocomplete: 'off' });
@@ -104,18 +111,18 @@ export function caveScreen(ctx) {
     const found = sortItems(applyFilters(items, view.filters), view.sort);
     const groups = groupItems(found, view.group);
     const bottles = found.reduce((n, i) => n + i.stock, 0);
-    summary.textContent = `${found.length} vin${found.length > 1 ? 's' : ''} · ${bottles} bouteille${bottles > 1 ? 's' : ''}`;
+    summary.textContent = `${found.length} ${unit(category, found.length)} · ${bottles} bouteille${bottles > 1 ? 's' : ''}`;
     const open = (id) => ctx.go('fiche', { wineId: id });
     if (!found.length) {
       fill(listBox, ctx.data.wines.length
         ? h('div', {}, emptyState('Aucun vin ne correspond.', 'Essayez d’autres mots ou retirez des filtres.'),
-          h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onClick: () => { view.filters = emptyFilters(); redraw(); } }, 'Réinitialiser la recherche')))
+          h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onClick: () => { view.filters = { ...emptyFilters(), category: view.filters.category }; redraw(); } }, 'Réinitialiser la recherche')))
         : h('div', {}, emptyState('Aucun vin pour l’instant.', 'Ajoutez un premier vin à votre cave.'),
           h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onClick: () => ctx.go('addwine') }, 'Ajouter un vin'))));
       return;
     }
     fill(listBox, ...groups.map((g) => h('section', { class: 'group' },
-      g.label ? h('h2', { class: 'group-head' }, h('span', {}, g.label), h('span', { class: 'group-count' }, `${g.wines} vin${g.wines > 1 ? 's' : ''} · ${g.bottles} bt.`)) : null,
+      g.label ? h('h2', { class: 'group-head' }, h('span', {}, g.label), h('span', { class: 'group-count' }, `${g.wines} ${unit(category, g.wines)} · ${g.bottles} bt.`)) : null,
       h('div', { class: 'list' }, g.items.map((i) => wineRow(i, {
         onOpen: open,
         detail: view.sort.key === 'entry' && i.lastEntry ? `Entré le ${i.lastEntry}` : undefined,
@@ -127,8 +134,9 @@ export function caveScreen(ctx) {
     topbar('Ma cave'),
     h('div', { class: 'searchrow' },
       h('div', { class: 'searchbox' }, icon('search'), q),
-      h('button', { class: `btn filter-btn${nFilters ? ' on' : ''}`, type: 'button', 'aria-label': nFilters ? `Filtres (${nFilters} actifs)` : 'Filtres', onClick: () => filterSheet(ctx, view, items, redraw) }, icon('filter'), 'Filtres', nFilters ? h('span', { class: 'count-pill' }, String(nFilters)) : null),
+      h('button', { class: `btn filter-btn${nFilters ? ' on' : ''}`, type: 'button', 'aria-label': nFilters ? `Filtres (${nFilters} actifs)` : 'Filtres', onClick: () => filterSheet(ctx, view, scoped, redraw) }, icon('filter'), 'Filtres', nFilters ? h('span', { class: 'count-pill' }, String(nFilters)) : null),
       h('button', { class: `icon-btn boxed${view.sort.key !== DEFAULT_SORT.key || view.sort.dir !== 'asc' || view.group !== 'region' ? ' on' : ''}`, type: 'button', 'aria-label': 'Trier', onClick: () => sortSheet(view, redraw) }, icon('sort'))),
+    tabs(CATEGORY_TABS, category, (c) => { view.filters = { ...view.filters, category: c, types: [], grapes: [], statuses: [] }; redraw(); }),
     summary,
     h('p', { class: 'field-hint' }, sortSummary(view)),
     listBox);

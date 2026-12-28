@@ -3,13 +3,22 @@
 // On n'écrit donc que : appellation (ou nom du vin), millésime, type, cépages, note et commentaire, quantité si demandée.
 import { wineStock } from './cellar.js';
 import { collatorFr } from './util.js';
+import { categoryOf } from './wine.js';
 
 export const FORBIDDEN_NOTICE = 'Jamais inclus : prix, noms de cave, casiers, adresses, lieux d\u2019achat, nom de la personne qui a offert.';
 
 const rating = (n) => `${String(Number.isInteger(n) ? n : n.toFixed(1)).replace('.', ',')}/5`;
 
+const abvText = (n) => `${String(Number.isInteger(n) ? n : n.toFixed(1)).replace('.', ',')} %`;
+
 function describe(w) {
   const label = w.appellation || w.name;
+  if (categoryOf(w) === 'spiritueux') {
+    const parts = [w.vintage != null ? `${label} ${w.vintage}` : label, w.type];
+    if (w.age != null) parts.push(`${w.age} ans`);
+    if (w.abv != null) parts.push(abvText(w.abv));
+    return parts.join(' \u00B7 ');
+  }
   const parts = [`${label} ${w.vintage ?? '(sans millésime)'}`, w.type];
   if (w.grapes.length) parts.push(w.grapes.join(', '));
   return parts.join(' \u00B7 ');

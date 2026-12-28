@@ -4,7 +4,7 @@ import { icon } from './icons.js';
 import { topbar, field, chipGroup, stepper, guarded, footer, wineRow, emptyState, section, parseDecimal } from './widgets.js';
 import { wineFormScreen } from './wine-form.js';
 import { addEntry, casiersOfCave, casierContents, wineStock } from '../cellar.js';
-import { addWine, updateWine, newWine } from '../wine.js';
+import { addWine, updateWine, newWine, categoryOf, vintageText } from '../wine.js';
 import { deleteWish } from '../wishes.js';
 import { suggestionLists } from '../referentiel.js';
 import { buildItems, fold, facetValues } from '../query.js';
@@ -65,7 +65,7 @@ export function editWineScreen(ctx, { wineId }) {
   });
 }
 
-const SIZES = [{ value: '37.5', label: '37,5 cl' }, { value: '50', label: '50 cl' }, { value: '75', label: '75 cl' }, { value: '150', label: '150 cl' }, { value: 'autre', label: 'Autre' }];
+const SIZES = [{ value: '20', label: '20 cl' }, { value: '37.5', label: '37,5 cl' }, { value: '50', label: '50 cl' }, { value: '70', label: '70 cl' }, { value: '75', label: '75 cl' }, { value: '100', label: '100 cl' }, { value: '150', label: '150 cl' }, { value: 'autre', label: 'Autre' }];
 
 /** B3 / C6 : quantité, contenance, origine. */
 export function entryScreen(ctx, { wineId, draft: given }) {
@@ -74,7 +74,7 @@ export function entryScreen(ctx, { wineId, draft: given }) {
   const w = ctx.data.wines.find((x) => x.id === wineId);
   const errors = h('p', { class: 'error', role: 'alert' });
   const qty = stepper({ value: draft.qty ?? 1, min: 1, max: 999, label: 'la quantité' });
-  const preset = SIZES.some((s) => s.value === String(draft.size)) ? String(draft.size) : (draft.size ? 'autre' : '75');
+  const preset = SIZES.some((s) => s.value === String(draft.size)) ? String(draft.size) : (draft.size ? 'autre' : categoryOf(w) === 'spiritueux' ? '70' : '75');
   const customBox = h('div', { class: 'field' });
   const custom = h('input', { type: 'text', inputmode: 'decimal', id: 'e-size', value: draft.size && preset === 'autre' ? String(draft.size).replace('.', ',') : '', autocomplete: 'off' });
   const size = chipGroup({ options: SIZES, value: preset, label: 'Contenance', onChange: () => drawSize() });
@@ -98,7 +98,7 @@ export function entryScreen(ctx, { wineId, draft: given }) {
 
   const next = h('button', { class: 'btn primary', type: 'submit' }, 'Continuer');
   return h('main', { class: 'screen' }, topbar('Nouvelle entrée', { onBack: ctx.back }), steps(2),
-    h('div', { class: 'wine-head' }, h('h2', { class: 'fiche-name' }, w.name), h('p', { class: 'muted' }, [w.appellation, w.vintage ?? 'NM', w.type].filter(Boolean).join(' · '))),
+    h('div', { class: 'wine-head' }, h('h2', { class: 'fiche-name' }, w.name), h('p', { class: 'muted' }, [w.appellation, vintageText(w), w.type].filter(Boolean).join(' · '))),
     h('form', { class: 'stack', onSubmit: (e) => {
       e.preventDefault();
       errors.textContent = '';
@@ -205,7 +205,7 @@ export function addedScreen(ctx, { wineId, lotId }) {
     topbar('Vin ajouté à la cave'),
     h('div', { class: 'done' }, h('div', { class: 'popup-icon ok' }, icon('check')),
       h('h2', { class: 'fiche-name' }, w.name),
-      h('p', { class: 'muted' }, [w.appellation, w.vintage ?? 'NM', w.type, w.producer.name].filter(Boolean).join(' · '))),
+      h('p', { class: 'muted' }, [w.appellation, vintageText(w), w.type, w.producer.name].filter(Boolean).join(' · '))),
     section('Entrée', h('p', {}, `+ ${lot.qty} bouteille${lot.qty > 1 ? 's' : ''} · ${String(lot.size).replace('.', ',')} cl`)),
     section('Rangement', h('ul', { class: 'plain' }, places.map((p) => h('li', {}, `${caveName(p.caveId)} · ${p.casier}${p.rangee ? ` · rangée ${p.rangee}` : ''} · ${p.qty}`)))),
     section(lot.origin === 'offert' ? 'Offert' : 'Achat',

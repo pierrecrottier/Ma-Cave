@@ -3,6 +3,7 @@ import { h } from './dom.js';
 import { icon } from './icons.js';
 import { STATUS_LABELS } from '../tasting.js';
 import { typeLabel } from '../query.js';
+import { categoryOf, vintageText } from '../wine.js';
 import { formatRating } from '../util.js';
 import { VERSION } from '../version.js';
 
@@ -109,14 +110,14 @@ export function promptDialog({ title, label, value = '', confirm = 'Enregistrer'
 // ---------- lignes de vin ----------
 
 export function wineSub(w) {
-  return [w.appellation || w.region, w.vintage ?? 'NM'].filter(Boolean).join(' · ');
+  return [w.appellation || w.region, vintageText(w)].filter(Boolean).join(' · ');
 }
 
 /** Ligne de la liste des vins. `item` vient de buildItems. */
 export function wineRow(item, { onOpen, detail } = {}) {
   const w = item.wine;
   const where = item.locations.map((l) => `${l.caveName} · ${l.casier}`);
-  return h('button', { class: `row wine ${w.type.startsWith('rouge') ? 'red' : w.type.startsWith('rosé') ? 'rose' : w.type.includes('moelleux') ? 'sweet' : 'white'}`, type: 'button', onClick: () => onOpen(w.id) },
+  return h('button', { class: `row wine ${categoryOf(w) === 'spiritueux' ? 'spirit' : w.type.startsWith('rouge') ? 'red' : w.type.startsWith('rosé') ? 'rose' : w.type.includes('moelleux') ? 'sweet' : 'white'}`, type: 'button', onClick: () => onOpen(w.id) },
     w.photo ? h('img', { class: 'thumb', src: w.photo, alt: '' }) : null,
     h('span', { class: 'row-main' },
       h('span', { class: 'row-title' }, w.name),
