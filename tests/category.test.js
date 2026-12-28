@@ -70,7 +70,10 @@ test('stats : chaque catégorie a ses propres totaux, la carte ne compte que les
   assert.equal(totals(scopeCategory(d, 'tous')).bottles, 17);
   assert.deepEqual(stockBy(scopeCategory(d, 'spiritueux'), 'type'), [{ label: 'Gin', count: 2 }]);
   assert.ok(!stockBy(scopeCategory(d, 'vin'), 'type').some((r) => r.label === 'Gin'));
-  assert.equal(regionTiles(scopeCategory(d, 'vin')).reduce((n, t) => n + t.bottles, 0), 15);
+  // Le Médoc est dans Bordeaux : ses bouteilles comptent sur les deux cases, mais jamais celles du gin.
+  const tiles = regionTiles(scopeCategory(d, 'vin'));
+  assert.equal(tiles.reduce((n, t) => n + t.bottles, 0), 15 + tiles.find((t) => t.region === 'Médoc').bottles);
+  assert.equal(regionTiles(scopeCategory(d, 'spiritueux')).reduce((n, t) => n + t.bottles, 0), 0);
 });
 
 test('du plat au vin : jamais de spiritueux ; export IA : âge, sans « sans millésime »', () => {

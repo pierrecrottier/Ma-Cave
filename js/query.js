@@ -2,6 +2,7 @@
 import { wineStock, wineLocations, isOffCellar, lotsOfWine } from './cellar.js';
 import { drinkStatus, averageRating } from './tasting.js';
 import { WINE_TYPES, SPIRIT_KINDS, categoryOf } from './wine.js';
+import { wineIsWithin, ancestors } from './places.js';
 
 // Tranches de millésimes des statistiques ; un clic sur l'une d'elles ouvre Ma cave avec la plage correspondante.
 export const VINTAGE_BUCKETS = [
@@ -70,7 +71,7 @@ export function applyFilters(items, f) {
     if (f.scope === 'hors-cave' && !i.offCellar) return false;
     if (!words.every((w) => i.text.includes(w))) return false;
     if (!some(f.types, (t) => i.wine.type === t)) return false;
-    if (!some(f.regions, (r) => i.wine.region === r)) return false;
+    if (!some(f.regions, (r) => wineIsWithin(i.wine, r))) return false;
     if (!some(grapesF, (g) => i.wine.grapes.some((x) => fold(x) === g))) return false;
     if (!vintageMatches(i.wine.vintage, f.vintage)) return false;
     if (!some(f.caves, (c) => i.caveIds.includes(c))) return false;
@@ -128,13 +129,14 @@ export function groupItems(items, by = 'region') {
 
 export function facetValues(items, key) {
   const pick = {
-    region: (i) => [i.wine.region],
+    // Sa région, plus les lieux qui la contiennent (et ceux de l'appellation) : « Languedoc » est proposé pour des Corbières.
+    region: (i) => [i.wine.region, ...ancestors(i.wine.region ?? ''), ...(i.wine.region ? [] : ancestors(i.wine.appellation ?? ''))],
     grape: (i) => i.wine.grapes,
     type: (i) => [i.wine.type],
     casier: (i) => i.casiers,
   }[key];
   const set = new Set(items.flatMap(pick).filter(Boolean));
-  const list = [...set];
+  const list = key === 'region' ? [...new Map([...set].map((v) => [fold(v), v])).values()] : [...set];
   return key === 'type' ? [...WINE_TYPES, ...SPIRIT_KINDS].filter((t) => set.has(t)) : list.sort((a, b) => collator.compare(a, b));
 }
 

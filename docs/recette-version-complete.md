@@ -1,6 +1,6 @@
-# Recette de la version complète (0.3.17)
+# Recette de la version complète (0.3.18)
 
-À faire sur l'ordinateur avec des données fictives (`node tools/serve.mjs`, puis http://localhost:8080). Pour repartir de zéro : F12, onglet Application, « Effacer les données du site ». La version affichée en bas de l'accueil doit être 0.3.17.
+À faire sur l'ordinateur avec des données fictives (`node tools/serve.mjs`, puis http://localhost:8080). Pour repartir de zéro : F12, onglet Application, « Effacer les données du site ». La version affichée en bas de l'accueil doit être 0.3.18.
 
 Pour tester sur la taille d'un téléphone : F12, puis l'icône « appareil mobile ». Essayer 375 × 667 (iPhone SE) et 360 × 740 (Android).
 
@@ -12,6 +12,7 @@ Pour tester sur la taille d'un téléphone : F12, puis l'icône « appareil mobi
 ## Ajouter à ma cave
 
 - [ ] Ajouter un vin : recherche de doublon, fiche (plusieurs cépages, liste qui s'enrichit, millésime « NM » accepté), entrée (quantité, contenance préréglée ou libre, achat ou offert), rangement.
+- [ ] **Hiérarchie des lieux** : un lieu peut être contenu dans un autre (Corbières dans Languedoc, Pauillac dans Médoc dans Bordeaux, Pommard dans Bourgogne). Dans Ma cave, le filtre Région « Languedoc » montre aussi les vins de Corbières ; « Bordeaux » montre aussi les Médoc ; « Médoc » ne montre pas les autres Bordeaux. La liste du filtre propose aussi les régions parentes. Sur la carte, Bordeaux compte les bouteilles du Médoc (elles sont comptées sur les deux cases). Dans une fiche, choisir une appellation connue remplit la région si elle est vide, sans écraser une région déjà saisie. Une région saisie à la main fait foi sur l'appellation.
 - [ ] **Carte** : onglet Carte de « Stats et carte » sans texte explicatif au-dessus de la carte. Les idées de carte (relief, épurée, coupe, mosaïque) sont dans `docs/maquettes/maquettes-carte.html`, à ouvrir depuis le serveur local.
 - [ ] **Spiritueux, régions et pays** : en choisissant « Spiritueux » dans une fiche, les suggestions de région (Highlands, Speyside, Cognac, Pays d'Auge, Jalisco…) et de pays (Écosse, Irlande, Japon, Mexique…) remplacent celles des vins ; en revenant sur « Vin », les listes de vins reviennent. La saisie reste libre.
 - [ ] **Import du modèle Excel** : `docs/modele-import-cave.xlsx` (feuille « Ma cave ») exporté en CSV : 18 colonnes reconnues, 4 lignes fictives importées (vin en stock, vin hors cave, NM, whisky).

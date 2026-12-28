@@ -5,6 +5,7 @@ import { knownGrapes } from './grapes.js';
 import { REGIONS_REF } from './data/referentiel.js';
 import { collatorFr, fold } from './util.js';
 import { categoryOf } from './wine.js';
+import { wineIsWithin, placesOf } from './places.js';
 
 /** Les mêmes données, limitées à une catégorie (« tous » = rien n'est retiré) : toutes les statistiques s'en servent. */
 export function scopeCategory(data, category) {
@@ -51,13 +52,13 @@ export const MAP_REGIONS = [
 export function regionTiles(data) {
   const items = buildItems(data).filter((i) => i.stock > 0);
   return MAP_REGIONS.map((t) => {
-    const here = items.filter((i) => fold(i.wine.region) === fold(t.region));
+    const here = items.filter((i) => wineIsWithin(i.wine, t.region));
     return { ...t, bottles: here.reduce((n, i) => n + i.stock, 0), wines: here.length };
   });
 }
 
 export function winesInRegion(data, region) {
-  return buildItems(data).filter((i) => i.stock > 0 && fold(i.wine.region) === fold(region));
+  return buildItems(data).filter((i) => i.stock > 0 && wineIsWithin(i.wine, region));
 }
 
 /** Régions et pays du référentiel qui ne sont pas sur la grille de France : une case chacun, sous la carte. */
@@ -65,7 +66,7 @@ export function foreignTiles(data) {
   const onGrid = new Set(MAP_REGIONS.map((t) => fold(t.region)));
   const items = buildItems(data).filter((i) => i.stock > 0);
   return REGIONS_REF.filter((r) => !onGrid.has(fold(r))).map((region) => {
-    const here = items.filter((i) => fold(i.wine.region) === fold(region));
+    const here = items.filter((i) => wineIsWithin(i.wine, region));
     return { region, bottles: here.reduce((n, i) => n + i.stock, 0), wines: here.length };
   });
 }
@@ -73,7 +74,7 @@ export function foreignTiles(data) {
 /** Bouteilles dont la région n'est ni sur la grille ni dans le référentiel (région libre, ou sans région). */
 export function unmappedBottles(data) {
   const known = new Set([...MAP_REGIONS.map((t) => t.region), ...REGIONS_REF].map(fold));
-  return buildItems(data).filter((i) => i.stock > 0 && !known.has(fold(i.wine.region))).reduce((n, i) => n + i.stock, 0);
+  return buildItems(data).filter((i) => i.stock > 0 && ![...placesOf(i.wine)].some((p) => known.has(p))).reduce((n, i) => n + i.stock, 0);
 }
 
 const bucketLabel = (id) => VINTAGE_BUCKETS.find((b) => b.id === id).label;

@@ -3,6 +3,7 @@ import { h, fill, busy } from './dom.js';
 import { field, topbar, footer, chipGroup } from './widgets.js';
 import { WINE_TYPES, SPIRIT_KINDS, canonicalGrape, parseVintage, categoryOf } from '../wine.js';
 import { typeLabel } from '../query.js';
+import { regionFor } from '../places.js';
 
 /** Champ cépages : pastilles indépendantes + liste partagée qui s'enrichit (orthographe unifiée). */
 export function grapesField({ selected, known }) {
@@ -110,6 +111,13 @@ export function wineFields({ wine, known, regions = [], appellations = [], count
     noVintage.parentElement.hidden = sp;
     if (sp) { noVintage.checked = false; syncVintage(); }
   }
+
+  // Choisir une appellation connue remplit la région (Corbières → Languedoc), sans écraser une région déjà saisie.
+  appellation.addEventListener('change', () => {
+    if (region.value.trim()) return;
+    const r = regionFor(appellation.value.trim());
+    if (r) region.value = r;
+  });
 
   const element = h('div', { class: 'stack' },
     h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Catégorie'), category.element),
