@@ -236,3 +236,32 @@ test('catégorie : vin ou spiritueux, genre, degré et âge ; spiritueux sans c�
   const gin = d.wines.find((w) => w.name === 'Gin Fictif');
   assert.equal(d.lots.find((l) => l.wineId === gin.id).size, 70, 'un spiritueux est entré en 70 cl');
 });
+
+test('contenance : cl, l, ml, mots courants ; vide = 75 cl (vin) ou 70 cl (spiritueux) ; illisible signalé', () => {
+  const csv = 'Nom;Catégorie;Contenance;Quantité\n'
+    + 'A;vin;75;1\n'            // 75 cl
+    + 'B;vin;150 cl;1\n'        // avec unité
+    + 'C;vin;1,5 L;1\n'         // litres, virgule
+    + 'D;vin;Magnum;1\n'        // mot courant
+    + 'E;vin;demi-bouteille;1\n'
+    + 'F;vin;;1\n'              // vide : 75
+    + 'G;spiritueux;;1\n'       // vide : 70
+    + 'H;spiritueux;0,7 l;1\n'  // 70 cl
+    + 'I;vin;50 ml;1\n'         // 5 cl
+    + 'J;vin;beaucoup;1\n'      // illisible : 75, avertissement
+    + 'K;vin;0;1\n'             // nul : avertissement
+    + 'L;vin;5000;1\n'          // absurde : avertissement
+    + 'M;vin;62,5;1\n'          // nombre seul = cl
+    + 'N;vin;12;0\n';           // hors cave : la contenance n'a pas d'effet (pas de lot)
+  const p = parseCsv(csv); const m = guessMapping(p.headers);
+  assert.ok(FIELDS.some((f) => f.id === 'size')); assert.equal(m.size, 2);
+  const d0 = emptyData();
+  const plan = buildImportPlan(d0, p, m);
+  const by = Object.fromEntries(plan.items.map((i) => [i.wine.name, i]));
+  const sizes = Object.fromEntries(plan.items.map((i) => [i.wine.name, i.size]));
+  assert.deepEqual(sizes, { A: 75, B: 150, C: 150, D: 150, E: 37.5, F: 75, G: 70, H: 70, I: 5, J: 75, K: 75, L: 75, M: 62.5, N: 12 });
+  assert.deepEqual(plan.warnings.map((w) => w.line).sort((a, b) => a - b), [11, 12, 13]);
+  const d = applyImportPlan(d0, plan, { caveId: d0.caves[0].id }, 1);
+  const lotSize = (n) => d.lots.find((l) => l.wineId === d.wines.find((w) => w.name === n).id)?.size;
+  assert.equal(lotSize('B'), 150); assert.equal(lotSize('G'), 70); assert.equal(lotSize('M'), 62.5); assert.equal(lotSize('N'), undefined);
+});

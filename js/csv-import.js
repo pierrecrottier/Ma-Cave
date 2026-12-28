@@ -20,6 +20,7 @@ export const FIELDS = [
   { id: 'age', label: 'Âge en années (spiritueux)', hints: ['age (ans)', 'age ans', 'vieillissement', 'age statement', 'age'] },
   { id: 'drinkFrom', label: 'À boire à partir de (année)', hints: ['a boire a partir', 'boire a partir', 'drink from', 'apogee debut'] },
   { id: 'drinkTo', label: 'À boire jusqu’à (année)', hints: ['a boire jusqu', 'boire jusqu', 'drink until', 'drink to', 'apogee fin'] },
+  { id: 'size', label: 'Contenance (cl)', hints: ['contenance', 'volume', 'bottle size', 'taille', 'format'] },
   { id: 'status', label: 'Ma cave / Hors cave', hints: ['statut', 'status', 'ma cave', 'hors cave', 'localisation'] },
   { id: 'quantity', label: 'Quantité en stock', hints: ['quantity', 'quantite', 'bottles', 'bouteilles', 'qty'] },
   { id: 'rating', label: 'Note', hints: ['your rating', 'rating', 'note', 'score'] },
@@ -113,6 +114,19 @@ function parseCategory(text) {
   return 'unknown';
 }
 
+/** Contenance en cl : « 75 », « 150 cl », « 1,5 L », « 50 ml », « magnum »… null = vide, NaN = illisible ou hors limites. */
+const SIZE_WORDS = { 'demi bouteille': 37.5, demi: 37.5, bouteille: 75, magnum: 150, jeroboam: 300, litre: 100 };
+function parseSize(text) {
+  const t = fold(text).replace(/[-_]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!t) return null;
+  if (t in SIZE_WORDS) return SIZE_WORDS[t];
+  const m = t.match(/^(\d+(?:[.,]\d+)?)\s*(ml|cl|l)?$/);
+  if (!m) return NaN;
+  const n = Number(m[1].replace(',', '.'));
+  const cl = m[2] === 'l' ? n * 100 : m[2] === 'ml' ? n / 10 : n;
+  return cl > 0 && cl <= 3000 ? cl : NaN;
+}
+
 function parseDay(text) {
   const t = String(text).trim();
   let m = t.match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -193,6 +207,14 @@ export function buildImportPlan(data, parsed, mapping) {
       warn('Statut « ma cave » sans quantité : 1 bouteille.');
     }
 
+    let size = spirit ? 70 : 75;
+    const rawSize = cell(row, 'size');
+    if (rawSize) {
+      const parsedSize = parseSize(rawSize);
+      if (Number.isNaN(parsedSize)) warn(`Contenance illisible (« ${rawSize} ») : ${size} cl par défaut.`);
+      else size = parsedSize;
+    }
+
     let tasting = null;
     const rawRating = cell(row, 'rating').replace(',', '.');
     if (rawRating) {
@@ -227,7 +249,7 @@ export function buildImportPlan(data, parsed, mapping) {
       region: cell(row, 'region'), country: cell(row, 'country'), appellation: cell(row, 'appellation'),
       grapes: spirit ? [] : cell(row, 'grapes').split(/[,;/]/).map((g) => g.trim()).filter(Boolean).map((g) => canonicalGrape(g, known)),
     });
-    plan.items.push({ line, wine, quantity, tasting });
+    plan.items.push({ line, wine, quantity, size, tasting });
   });
   return plan;
 }
@@ -239,7 +261,7 @@ export function applyImportPlan(data, plan, { caveId, casier = 'À ranger' }, no
     d = addWine(d, item.wine, now);
     if (item.quantity > 0) {
       d = addEntry(d, {
-        wineId: item.wine.id, size: categoryOf(item.wine) === 'spiritueux' ? 70 : 75, qty: item.quantity, origin: 'achat', date: localDay(new Date(now)),
+        wineId: item.wine.id, size: item.size ?? (categoryOf(item.wine) === 'spiritueux' ? 70 : 75), qty: item.quantity, origin: 'achat', date: localDay(new Date(now)),
         placements: [{ caveId, casier, qty: item.quantity }],
       }, now);
     }
