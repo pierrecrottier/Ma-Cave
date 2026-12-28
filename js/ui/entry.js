@@ -3,14 +3,12 @@ import { h, fill } from './dom.js';
 import { icon } from './icons.js';
 import { topbar, field, chipGroup, stepper, guarded, footer, wineRow, emptyState, section, parseDecimal, confirmDialog } from './widgets.js';
 import { wineFormScreen } from './wine-form.js';
-import { addEntry, casiersOfCave, casierContents, wineStock, deleteWine, wineDeletionImpact } from '../cellar.js';
+import { addEntry, casiersOfCave, casierContents, wineStock, deleteWine, wineDeletionImpact, lastCurrency } from '../cellar.js';
 import { addWine, updateWine, newWine, categoryOf, vintageText } from '../wine.js';
 import { deleteWish } from '../wishes.js';
 import { suggestionLists } from '../referentiel.js';
 import { buildItems, fold, facetValues } from '../query.js';
-import { localDay, formatDay } from '../util.js';
-
-const money = (n) => `${n.toFixed(2).replace('.', ',')} €`;
+import { localDay, formatDay, formatMoney, CURRENCIES } from '../util.js';
 
 function steps(active) {
   return h('ol', { class: 'steps', 'aria-label': 'Étapes' }, ['Fiche', 'Entrée', 'Rangement'].map((label, i) =>
@@ -98,14 +96,18 @@ export function entryScreen(ctx, { wineId, draft: given }) {
   const date = h('input', { type: 'date', value: draft.date ?? localDay(new Date(ctx.now())), required: true });
   const origin = chipGroup({ options: [{ value: 'achat', label: 'Achat' }, { value: 'offert', label: 'Offert' }], value: draft.origin ?? 'achat', label: 'Origine', onChange: () => drawOrigin() });
   const price = h('input', { type: 'text', inputmode: 'decimal', value: draft.price != null ? String(draft.price).replace('.', ',') : '', autocomplete: 'off' });
+  const currency = h('select', { id: 'e-currency', 'aria-label': 'Devise du prix', class: 'currency-select' },
+    CURRENCIES.map((c) => h('option', { value: c.code }, c.label)));
+  currency.value = draft.currency ?? lastCurrency(ctx.data);
+  const priceRow = h('div', { class: 'price-row' }, price, currency);
   const place = h('input', { type: 'text', value: draft.place ?? '', autocomplete: 'off' });
   const boughtOn = h('input', { type: 'date', value: draft.boughtOn ?? '' });
   const offeredBy = h('input', { type: 'text', value: draft.offeredBy ?? '', autocomplete: 'off' });
   const originBox = h('div', { class: 'stack' });
   function drawOrigin() {
     fill(originBox, ...(origin.get() === 'achat'
-      ? [field('Prix unitaire (€)', price), field('Lieu d’achat', place), field('Date d’achat', boughtOn)]
-      : [field('Offert par', offeredBy), field('Prix (facultatif)', price, 'Ces informations ne sont jamais exportées pour l’IA.')]));
+      ? [field('Prix unitaire', priceRow, 'Choisissez la devise : elle est retenue pour la prochaine fois.'), field('Lieu d’achat', place), field('Date d’achat', boughtOn)]
+      : [field('Offert par', offeredBy), field('Prix unitaire (facultatif)', priceRow, 'Ces informations ne sont jamais exportées pour l’IA.')]));
   }
   drawOrigin();
 
@@ -120,7 +122,7 @@ export function entryScreen(ctx, { wineId, draft: given }) {
       if (!(sizeCl > 0)) { errors.textContent = 'Indiquez une contenance en cl (par exemple 75).'; return; }
       if (priceNum !== null && !(priceNum >= 0)) { errors.textContent = 'Le prix doit être un nombre, par exemple 18,50.'; return; }
       const next = {
-        qty: qty.get(), size: sizeCl, date: date.value, origin: origin.get(), price: priceNum,
+        qty: qty.get(), size: sizeCl, date: date.value, origin: origin.get(), price: priceNum, currency: currency.value,
         place: origin.get() === 'achat' ? place.value : '', boughtOn: origin.get() === 'achat' ? boughtOn.value : '',
         offeredBy: origin.get() === 'offert' ? offeredBy.value : '',
       };
@@ -223,8 +225,8 @@ export function addedScreen(ctx, { wineId, lotId }) {
     section('Rangement', h('ul', { class: 'plain' }, places.map((p) => h('li', {}, `${caveName(p.caveId)} · ${p.casier}${p.rangee ? ` · rangée ${p.rangee}` : ''} · ${p.qty}`)))),
     section(lot.origin === 'offert' ? 'Offert' : 'Achat',
       h('p', {}, lot.origin === 'offert'
-        ? [lot.offeredBy ? `Offert par ${lot.offeredBy}` : 'Offert', lot.price != null ? `${money(lot.price)} l’unité` : null].filter(Boolean).join(' · ')
-        : [lot.price != null ? `${money(lot.price)} l’unité` : 'Prix non renseigné', formatDay(lot.boughtOn || lot.date)].join(' · '))),
+        ? [lot.offeredBy ? `Offert par ${lot.offeredBy}` : 'Offert', lot.price != null ? `${formatMoney(lot.price, lot.currency)} l’unité` : null].filter(Boolean).join(' · ')
+        : [lot.price != null ? `${formatMoney(lot.price, lot.currency)} l’unité` : 'Prix non renseigné', formatDay(lot.boughtOn || lot.date)].join(' · '))),
     section('Stock total', h('p', {}, `${wineStock(ctx.data, wineId)} bouteille${wineStock(ctx.data, wineId) > 1 ? 's' : ''}`)),
     h('div', { class: 'actions' },
       h('button', { class: 'btn primary', type: 'button', onClick: () => ctx.reset('addwine') }, 'Ajouter un autre vin'),

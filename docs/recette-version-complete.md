@@ -1,6 +1,6 @@
-# Recette de la version complète (0.3.14)
+# Recette de la version complète (0.3.15)
 
-À faire sur l'ordinateur avec des données fictives (`node tools/serve.mjs`, puis http://localhost:8080). Pour repartir de zéro : F12, onglet Application, « Effacer les données du site ». La version affichée en bas de l'accueil doit être 0.3.14.
+À faire sur l'ordinateur avec des données fictives (`node tools/serve.mjs`, puis http://localhost:8080). Pour repartir de zéro : F12, onglet Application, « Effacer les données du site ». La version affichée en bas de l'accueil doit être 0.3.15.
 
 Pour tester sur la taille d'un téléphone : F12, puis l'icône « appareil mobile ». Essayer 375 × 667 (iPhone SE) et 360 × 740 (Android).
 
@@ -12,6 +12,7 @@ Pour tester sur la taille d'un téléphone : F12, puis l'icône « appareil mobi
 ## Ajouter à ma cave
 
 - [ ] Ajouter un vin : recherche de doublon, fiche (plusieurs cépages, liste qui s'enrichit, millésime « NM » accepté), entrée (quantité, contenance préréglée ou libre, achat ou offert), rangement.
+- [ ] **Prix et devise** : à l'étape « Entrée » d'une nouvelle fiche, saisir un prix unitaire et choisir la devise (euro par défaut ; franc suisse, dollar, livre…). Achat ou offert : le prix est facultatif. La fiche et la confirmation l'écrivent avec sa devise (« 24,50 CHF l'unité ») ; la fois suivante, la dernière devise utilisée est proposée. Le prix reste absent de l'export pour l'IA.
 - [ ] Ajouter un spiritueux (catégorie Spiritueux) : genre (gin, whisky…), âge, pas de cépages ni de période à boire, 70 cl proposé par défaut.
 - [ ] Répartir 6 bouteilles sur 2 casiers : le total « 6 sur 6 placées » doit être atteint pour valider.
 

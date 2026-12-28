@@ -388,3 +388,8 @@ dialog.sheet.center .sheet-body { padding: 24px 20px 12px; max-height: none; }
 .range2 input[type="range"]::-webkit-slider-thumb { pointer-events: auto; appearance: none; -webkit-appearance: none; width: 28px; height: 28px; margin-top: 4px; border-radius: 50%; border: 3px solid #fff; background: var(--acc); box-shadow: 0 1px 4px rgb(0 0 0 / 35%); }
 .range2 input[type="range"]::-moz-range-thumb { pointer-events: auto; width: 22px; height: 22px; border-radius: 50%; border: 3px solid #fff; background: var(--acc); box-shadow: 0 1px 4px rgb(0 0 0 / 35%); }
 .range2 input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px rgb(122 31 53 / 35%); }
+
+/* Prix et devise côte à côte. */
+.price-row { display: flex; gap: 8px; }
+.price-row input { flex: 1; min-width: 0; }
+.currency-select { flex: 0 0 46%; min-width: 0; }

@@ -6,21 +6,20 @@ import { wineStock, wineLocations, lotsOfWine, movementsOfWine, cancelMovement }
 import { drinkStatus, tastingsOfWine, averageRating, deleteTasting } from '../tasting.js';
 import { typeLabel } from '../query.js';
 import { categoryOf, vintageText } from '../wine.js';
-import { formatDay, formatRating, casierLabel } from '../util.js';
+import { formatDay, formatRating, casierLabel, formatMoney } from '../util.js';
 
 const REASON = { bu: 'Bu', offert: 'Offert', vendu: 'Vendu', casse: 'Cassé', transfert: 'Transfert' };
-const money = (n) => `${n.toFixed(2).replace('.', ',')} €`;
 
 function entryLine(l) {
   const head = `${l.qty} × ${String(l.size).replace('.', ',')} cl · ${l.origin === 'offert' ? 'Offert' : 'Achat'}`;
   const bits = [];
   if (l.origin === 'achat') {
-    if (l.price != null) bits.push(`${money(l.price)} l’unité`);
+    if (l.price != null) bits.push(`${formatMoney(l.price, l.currency)} l’unité`);
     if (l.place) bits.push(l.place);
     if (l.boughtOn) bits.push(`acheté le ${formatDay(l.boughtOn)}`);
   } else {
     if (l.offeredBy) bits.push(`Offert par ${l.offeredBy}`);
-    bits.push(l.price != null ? `${money(l.price)} l’unité` : 'prix non renseigné');
+    bits.push(l.price != null ? `${formatMoney(l.price, l.currency)} l’unité` : 'prix non renseigné');
   }
   return h('li', { class: 'entry' }, h('strong', {}, head), h('span', { class: 'muted' }, formatDay(l.date)), h('span', { class: 'row-sub' }, bits.join(' · ')));
 }

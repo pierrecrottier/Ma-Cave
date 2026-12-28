@@ -3,6 +3,7 @@
 // plus les transferts reçus).
 import { newId } from './model.js';
 import { touchSettings } from './wine.js';
+import { DEFAULT_CURRENCY, isCurrency } from './util.js';
 
 export const MOVEMENT_REASONS = ['bu', 'offert', 'vendu', 'casse'];
 export const ORIGINS = ['achat', 'offert'];
@@ -88,6 +89,8 @@ export function addEntry(data, e, now = Date.now()) {
   if (!ORIGINS.includes(e.origin)) fail('L\u2019origine doit être « achat » ou « offert ».');
   const price = e.price === null || e.price === undefined || e.price === '' ? null : Number(e.price);
   if (price !== null && (!Number.isFinite(price) || price < 0)) fail('Le prix doit être un nombre positif.');
+  const currency = e.currency ?? DEFAULT_CURRENCY;
+  if (!isCurrency(currency)) fail('Devise inconnue : choisissez-en une dans la liste.');
   if (!Array.isArray(e.placements) || e.placements.length === 0) fail('Indiquez où ranger les bouteilles.');
 
   const merged = new Map();
@@ -106,7 +109,7 @@ export function addEntry(data, e, now = Date.now()) {
 
   const lot = {
     id: newId(), wineId: e.wineId, size: e.size, qty: e.qty, date: e.date || isoDay(now), origin: e.origin,
-    price, place: String(e.place ?? '').trim(), boughtOn: e.boughtOn || '', offeredBy: String(e.offeredBy ?? '').trim(),
+    price, currency, place: String(e.place ?? '').trim(), boughtOn: e.boughtOn || '', offeredBy: String(e.offeredBy ?? '').trim(),
   };
   const placements = [...merged.values()].map((p) => ({ id: newId(), lotId: lot.id, ...p }));
   return touch({ ...data, lots: [...data.lots, lot], placements: [...data.placements, ...placements] }, now);
@@ -203,4 +206,10 @@ export function deleteWine(data, id, now = Date.now()) {
     movements: data.movements.filter((m) => !placementIds.has(m.placementId) && !placementIds.has(m.toPlacementId)),
     tastings: data.tastings.filter((t) => t.wineId !== id),
   }, now);
+}
+
+/** Devise habituelle : celle de la dernière entrée avec un prix (l'euro si aucune, ou pour d'anciennes entrées sans devise). */
+export function lastCurrency(data) {
+  const lot = [...data.lots].reverse().find((l) => l.price != null);
+  return lot && isCurrency(lot.currency) ? lot.currency : DEFAULT_CURRENCY;
 }
