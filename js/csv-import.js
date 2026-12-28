@@ -138,51 +138,12 @@ function parseDay(text) {
 export function buildImportPlan(data, parsed, mapping) {
   const cell = (row, id) => (mapping[id] >= 0 && mapping[id] != null ? String(row[mapping[id]] ?? '').trim() : '');
   const key = (name, vintage, producer) => `${fold(name)}|${vintage ?? ''}|${fold(producer)}`;
-  const seen = new Set(data.wines.map((w) => key(w.name, w.vintage, w.producer?.name)));
-  const plan = { items: [], duplicates: [], rejected: [], warnings: [] };
+  const seen = new Map(data.wines.map((w) => [key(w.name, w.vintage, w.producer?.name), { wine: w, existing: true }]));
+  const plan = { items: [], duplicates: [], merges: [], rejected: [], warnings: [] };
   const known = suggestionLists(data).grapes;
 
-  parsed.rows.forEach((row, index) => {
-    const line = index + 2; // la ligne 1 contient les en-têtes
-    const warn = (reason) => plan.warnings.push({ line, reason });
-    const name = cell(row, 'name');
-    if (!name) { plan.rejected.push({ line, reason: 'Le nom du vin est vide.' }); return; }
-
-    const rawVintage = cell(row, 'vintage');
-    const vintage = parseVintage(rawVintage);
-    if (Number.isNaN(vintage) || (vintage !== null && (vintage < 1000 || vintage > 2999))) { plan.rejected.push({ line, reason: `Millésime illisible (« ${rawVintage} »).` }); return; }
-
-    const producer = cell(row, 'producer');
-    const k = key(name, vintage, producer);
-    if (seen.has(k)) { plan.duplicates.push({ line, reason: 'Ce vin existe déjà (même nom, millésime et producteur).' }); return; }
-    seen.add(k);
-
-    const rawCategory = cell(row, 'category');
-    const typeText = cell(row, 'type');
-    let category = parseCategory(rawCategory);
-    if (category === 'unknown') { warn(`Catégorie « ${rawCategory} » non reconnue : « vin » par défaut.`); category = 'vin'; }
-    if (category === null) category = guessSpiritKind(typeText) ? 'spiritueux' : 'vin';
-    const spirit = category === 'spiritueux';
-
-    let type = 'rouge';
-    if (spirit) {
-      type = guessSpiritKind(typeText);
-      if (!type) { type = 'autre spiritueux'; if (typeText) warn(`Genre « ${typeText} » non reconnu : « autre spiritueux » par défaut.`); }
-    } else if (mapping.type >= 0) {
-      const g = guessType(typeText);
-      type = g.type;
-      if (!g.known) warn(`Type « ${typeText} » non reconnu : « rouge » par défaut.`);
-    }
-
-    let age = null;
-    if (spirit) {
-      const rawAge = cell(row, 'age');
-      if (rawAge) {
-        if (/^\d+$/.test(rawAge) && Number(rawAge) <= 100) age = Number(rawAge);
-        else warn(`Âge illisible (« ${rawAge} ») : ignoré.`);
-      }
-    }
-
+  /** Bouteilles (statut, quantité, contenance) et note d'une ligne. */
+  const readStock = (row, spirit, warn) => {
     const rawQty = cell(row, 'quantity');
     const rawStatus = cell(row, 'status');
     const status = parseStatus(rawStatus);
@@ -223,6 +184,63 @@ export function buildImportPlan(data, parsed, mapping) {
     } else if (cell(row, 'comment')) {
       warn('Commentaire sans note : il est ignoré.');
     }
+    return { quantity, size, tasting };
+  };
+
+  parsed.rows.forEach((row, index) => {
+    const line = index + 2; // la ligne 1 contient les en-têtes
+    const warn = (reason) => plan.warnings.push({ line, reason });
+    const name = cell(row, 'name');
+    if (!name) { plan.rejected.push({ line, reason: 'Le nom du vin est vide.' }); return; }
+
+    const rawVintage = cell(row, 'vintage');
+    const vintage = parseVintage(rawVintage);
+    if (Number.isNaN(vintage) || (vintage !== null && (vintage < 1000 || vintage > 2999))) { plan.rejected.push({ line, reason: `Millésime illisible (« ${rawVintage} »).` }); return; }
+
+    const producer = cell(row, 'producer');
+    const k = key(name, vintage, producer);
+    const target = seen.get(k);
+    if (target) {
+      const stock = readStock(row, categoryOf(target.wine) === 'spiritueux', warn);
+      if (target.existing) {
+        // Déjà dans l'appli : ignoré, sauf si l'utilisateur demande d'y ajouter le stock et la note (case de l'aperçu).
+        plan.duplicates.push({ line, reason: 'Ce vin existe déjà (même nom, millésime et producteur).' });
+        if (stock.quantity > 0 || stock.tasting) plan.merges.push({ line, wineId: target.wine.id, ...stock });
+      } else {
+        // Même vin sur plusieurs lignes du fichier : regroupé sur une seule fiche.
+        target.item.extras.push({ line, ...stock });
+        warn(`Même vin que la ligne ${target.item.line} : ses bouteilles et sa note sont ajoutées à cette fiche.`);
+      }
+      return;
+    }
+
+    const rawCategory = cell(row, 'category');
+    const typeText = cell(row, 'type');
+    let category = parseCategory(rawCategory);
+    if (category === 'unknown') { warn(`Catégorie « ${rawCategory} » non reconnue : « vin » par défaut.`); category = 'vin'; }
+    if (category === null) category = guessSpiritKind(typeText) ? 'spiritueux' : 'vin';
+    const spirit = category === 'spiritueux';
+
+    let type = 'rouge';
+    if (spirit) {
+      type = guessSpiritKind(typeText);
+      if (!type) { type = 'autre spiritueux'; if (typeText) warn(`Genre « ${typeText} » non reconnu : « autre spiritueux » par défaut.`); }
+    } else if (mapping.type >= 0) {
+      const g = guessType(typeText);
+      type = g.type;
+      if (!g.known) warn(`Type « ${typeText} » non reconnu : « rouge » par défaut.`);
+    }
+
+    let age = null;
+    if (spirit) {
+      const rawAge = cell(row, 'age');
+      if (rawAge) {
+        if (/^\d+$/.test(rawAge) && Number(rawAge) <= 100) age = Number(rawAge);
+        else warn(`Âge illisible (« ${rawAge} ») : ignoré.`);
+      }
+    }
+
+    const { quantity, size, tasting } = readStock(row, spirit, warn);
 
     let drinkFrom = null; let drinkTo = null;
     for (const [id, label] of spirit ? [] : [['drinkFrom', 'de'], ['drinkTo', 'jusqu’à']]) {
@@ -242,25 +260,34 @@ export function buildImportPlan(data, parsed, mapping) {
       region: cell(row, 'region'), country: cell(row, 'country'), appellation: cell(row, 'appellation'),
       grapes: spirit ? [] : cell(row, 'grapes').split(/[,;/]/).map((g) => g.trim()).filter(Boolean).map((g) => canonicalGrape(g, known)),
     });
-    plan.items.push({ line, wine, quantity, size, tasting });
+    const item = { line, wine, quantity, size, tasting, extras: [] };
+    seen.set(k, { wine, item });
+    plan.items.push(item);
   });
   return plan;
 }
 
-/** Applique l'aperçu validé. Les vins sans quantité sont notés « hors cave ». */
-export function applyImportPlan(data, plan, { caveId, casier = 'À ranger' }, now = Date.now()) {
+/** Applique l'aperçu validé. Les vins sans quantité sont notés « hors cave ». `mergeExisting` : ajoute aussi le stock et les notes aux vins déjà présents. */
+export function applyImportPlan(data, plan, { caveId, casier = 'À ranger', mergeExisting = false }, now = Date.now()) {
   let d = data;
-  for (const item of plan.items) {
-    d = addWine(d, item.wine, now);
-    if (item.quantity > 0) {
+  const give = (wine, { quantity, size, tasting }) => {
+    if (quantity > 0) {
       d = addEntry(d, {
-        wineId: item.wine.id, size: item.size ?? (categoryOf(item.wine) === 'spiritueux' ? 70 : 75), qty: item.quantity, origin: 'achat', date: localDay(new Date(now)),
-        placements: [{ caveId, casier, qty: item.quantity }],
+        wineId: wine.id, size: size ?? (categoryOf(wine) === 'spiritueux' ? 70 : 75), qty: quantity, origin: 'achat', date: localDay(new Date(now)),
+        placements: [{ caveId, casier, qty: quantity }],
       }, now);
     }
-    if (item.tasting) {
-      d = addTasting(d, { wineId: item.wine.id, date: item.tasting.date || localDay(new Date(now)), rating: item.tasting.rating, comment: item.tasting.comment }, now);
+    if (tasting) {
+      d = addTasting(d, { wineId: wine.id, date: tasting.date || localDay(new Date(now)), rating: tasting.rating, comment: tasting.comment }, now);
     }
+  };
+  for (const item of plan.items) {
+    d = addWine(d, item.wine, now);
+    give(item.wine, item);
+    for (const extra of item.extras ?? []) give(item.wine, extra);
+  }
+  if (mergeExisting) {
+    for (const m of plan.merges ?? []) give(d.wines.find((w) => w.id === m.wineId), m);
   }
   return d;
 }

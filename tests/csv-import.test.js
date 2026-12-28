@@ -47,7 +47,8 @@ test('aperçu : lignes à ajouter, doublons et lignes rejetées signalés avec l
   assert.deepEqual(plan.rejected.map((r) => r.line), [4, 5]);
   assert.match(plan.rejected[0].reason, /nom/i);
   assert.match(plan.rejected[1].reason, /millésime/i);
-  assert.deepEqual(plan.duplicates.map((r) => r.line), [6]);
+  assert.deepEqual(plan.duplicates.map((r) => r.line), [], 'le même vin à la ligne 6 est regroupé sur la ligne 2, pas ignoré');
+  assert.ok(plan.warnings.some((w) => w.line === 6 && /ligne 2/.test(w.reason)));
   assert.match(plan.warnings.map((w) => w.reason).join(' '), /note/i);
   assert.equal(plan.items.find((i) => i.wine.name === 'Note Folle').tasting, null, 'note 9 ignorée avec avertissement');
 });
@@ -67,10 +68,10 @@ test('import : vins, notes (y compris vins absents de la cave) et quantités ran
   const d2 = applyImportPlan(d, plan, { caveId: d.caves[0].id, casier: 'À ranger' }, 99);
   assert.equal(d2.wines.length, 4);
   const pom = d2.wines.find((w) => w.name === 'Pommard Fictif');
-  assert.equal(wineStock(d2, pom.id), 3);
+  assert.equal(wineStock(d2, pom.id), 4, '3 bouteilles + 1 de la ligne regroupée');
   const rie = d2.wines.find((w) => w.name === 'Riesling Fictif');
   assert.equal(wineStock(d2, rie.id), 0, 'sans quantité : vin noté hors cave');
-  assert.equal(d2.tastings.length, 2);
+  assert.equal(d2.tastings.length, 3, 'deux notes pour le pommard (lignes 2 et 6), une pour le riesling');
   assert.equal(d2.tastings.find((t) => t.wineId === pom.id).comment, 'Soyeux, "cerise"');
   assert.equal(d2.tastings.find((t) => t.wineId === pom.id).date, '2026-05-01');
   assert.deepEqual(validateData(d2), []);
@@ -264,4 +265,44 @@ test('contenance : cl, l, ml, mots courants ; vide = 75 cl (vin) ou 70 cl (spiri
   const d = applyImportPlan(d0, plan, { caveId: d0.caves[0].id }, 1);
   const lotSize = (n) => d.lots.find((l) => l.wineId === d.wines.find((w) => w.name === n).id)?.size;
   assert.equal(lotSize('B'), 150); assert.equal(lotSize('G'), 70); assert.equal(lotSize('M'), 62.5); assert.equal(lotSize('N'), undefined);
+});
+
+test('même vin sur plusieurs lignes du fichier : stock, contenances et notes sont regroupés sur une seule fiche', () => {
+  const csv = 'Nom;Producteur;Millésime;Quantité;Contenance;Note;Commentaire\n'
+    + 'Pommard Fictif;Domaine Test;2019;3;75;4;Bien\n'
+    + 'Pommard Fictif;Domaine Test;2019;1;150;5;Magnifique\n'
+    + 'Pommard Fictif;Domaine Test;2019;;;;\n';
+  const parsed = parseCsv(csv);
+  const d0 = emptyData();
+  const plan = buildImportPlan(d0, parsed, guessMapping(parsed.headers));
+  assert.equal(plan.items.length, 1);
+  assert.ok(plan.warnings.some((w) => w.line === 3 && /ligne 2/.test(w.reason)));
+  const d = applyImportPlan(d0, plan, { caveId: d0.caves[0].id }, Date.UTC(2026, 5, 1));
+  assert.equal(d.wines.length, 1);
+  assert.deepEqual(d.lots.map((l) => [l.size, l.qty]).sort(), [[150, 1], [75, 3]]);
+  assert.equal(wineStock(d, d.wines[0].id), 4);
+  assert.deepEqual(d.tastings.map((t) => t.rating).sort(), [4, 5]);
+});
+
+test('vin déjà dans l’appli : ignoré par défaut, ajouté (stock et notes) seulement si on le demande', () => {
+  const d0 = emptyData();
+  const base = addWine(d0, newWine({ name: 'Pommard Fictif', vintage: 2019, producer: { name: 'Domaine Test', address: '' } }), 1);
+  const id = base.wines[0].id;
+  const csv = 'Nom;Producteur;Millésime;Quantité;Note;Commentaire\n'
+    + 'Pommard Fictif;Domaine Test;2019;2;4,5;Très bon\n'
+    + 'Pommard Fictif;Domaine Test;2019;;;\n';
+  const parsed = parseCsv(csv);
+  const plan = buildImportPlan(base, parsed, guessMapping(parsed.headers));
+  assert.equal(plan.items.length, 0);
+  assert.equal(plan.duplicates.length, 2);
+  assert.equal(plan.merges.length, 1, 'seule la ligne qui apporte du stock ou une note est proposée');
+  assert.deepEqual([plan.merges[0].quantity, plan.merges[0].tasting.rating], [2, 4.5]);
+  const cave = base.caves[0].id;
+  const untouched = applyImportPlan(base, plan, { caveId: cave }, 5);
+  assert.equal(wineStock(untouched, id), 0);
+  assert.equal(untouched.tastings.length, 0);
+  const merged = applyImportPlan(base, plan, { caveId: cave, mergeExisting: true }, 5);
+  assert.equal(merged.wines.length, 1);
+  assert.equal(wineStock(merged, id), 2);
+  assert.equal(merged.tastings[0].comment, 'Très bon');
 });

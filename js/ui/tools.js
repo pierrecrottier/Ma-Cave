@@ -183,17 +183,28 @@ export function importScreen(ctx) {
     const casier = h('input', { type: 'text', value: 'À ranger', id: 'imp-casier', autocomplete: 'off' });
     const caveChoice = ctx.data.caves.length > 1 ? chipGroup({ options: ctx.data.caves.map((c) => ({ value: c.id, label: c.name })), value: cave, label: 'Cave', onChange: (v) => { caveId = v; } }) : null;
     const list = (title, items) => items.length ? section(`${title} (${items.length})`, h('ul', { class: 'plain small' }, items.slice(0, 15).map((x) => h('li', {}, `Ligne ${x.line} : ${x.reason}`)), items.length > 15 ? h('li', { class: 'muted' }, `… et ${items.length - 15} autres`) : null)) : null;
-    const withStock = plan.items.filter((i) => i.quantity > 0).length;
-    const go = h('button', { class: 'btn primary', type: 'button', disabled: !plan.items.length, onClick: () => busy(go, 'Import en cours…', () => guarded(errors, async () => {
-      await ctx.update((d) => applyImportPlan(d, plan, { caveId, casier: casier.value.trim() || 'À ranger' }, ctx.now()));
-      fill(body, h('div', { class: 'done' }, h('div', { class: 'popup-icon ok' }, icon('check')), h('h2', {}, `${plan.items.length} vin${plan.items.length > 1 ? 's' : ''} importé${plan.items.length > 1 ? 's' : ''}`),
+    const withStock = plan.items.filter((i) => i.quantity > 0 || i.extras.some((x) => x.quantity > 0)).length;
+    const mergeBottles = plan.merges.reduce((n, m) => n + m.quantity, 0);
+    const mergeTastings = plan.merges.filter((m) => m.tasting).length;
+    const mergeBox = h('input', { type: 'checkbox', id: 'imp-merge' });
+    const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
+    const label = () => (mergeBox.checked && plan.merges.length ? (plan.items.length ? `Importer ${plural(plan.items.length, 'vin')} et compléter ${plural(plan.merges.length, 'fiche')}` : `Compléter ${plural(plan.merges.length, 'fiche')}`) : `Importer ${plural(plan.items.length, 'vin')}`);
+    const canGo = () => plan.items.length > 0 || (mergeBox.checked && plan.merges.length > 0);
+    const go = h('button', { class: 'btn primary', type: 'button', disabled: !canGo(), onClick: () => busy(go, 'Import en cours…', () => guarded(errors, async () => {
+      const merged = mergeBox.checked ? plan.merges.length : 0;
+      await ctx.update((d) => applyImportPlan(d, plan, { caveId, casier: casier.value.trim() || 'À ranger', mergeExisting: mergeBox.checked }, ctx.now()));
+      fill(body, h('div', { class: 'done' }, h('div', { class: 'popup-icon ok' }, icon('check')), h('h2', {}, [plan.items.length ? `${plural(plan.items.length, 'vin')} importé${plan.items.length > 1 ? 's' : ''}` : null, merged ? `${plural(merged, 'fiche')} complétée${merged > 1 ? 's' : ''}` : null].filter(Boolean).join(' · ')),
         h('p', { class: 'muted' }, 'Pensez à faire une sauvegarde. Votre fichier CSV reste sur votre appareil : ne le placez pas dans le dossier du projet.')),
       h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onClick: () => ctx.tab('cave') }, 'Voir ma cave')));
-    })) }, `Importer ${plan.items.length} vin${plan.items.length > 1 ? 's' : ''}`);
+    })) }, label());
+    mergeBox.addEventListener('change', () => { go.disabled = !canGo(); go.textContent = label(); });
     fill(body, 
       h('div', { class: 'card' }, h('strong', {}, `${plan.items.length} à ajouter`),
         h('p', { class: 'muted' }, `${withStock} avec du stock · ${plan.items.filter((i) => i.tasting).length} avec une note · ${plan.duplicates.length} doublon${plan.duplicates.length > 1 ? 's' : ''} ignoré${plan.duplicates.length > 1 ? 's' : ''} · ${plan.rejected.length} ligne${plan.rejected.length > 1 ? 's' : ''} rejetée${plan.rejected.length > 1 ? 's' : ''}`)),
-      withStock ? section('Où ranger les bouteilles ?', caveChoice ? caveChoice.element : null, field('Casier', casier, 'Les vins sans quantité sont importés comme vins notés hors cave.')) : null,
+      plan.merges.length ? section('Vins déjà dans l’appli', h('p', { class: 'muted' }, `${plural(plan.merges.length, 'ligne')} concernent des vins que vous avez déjà : ${plural(mergeBottles, 'bouteille')} et ${plural(mergeTastings, 'note')} à y ajouter. Par défaut, ces lignes sont ignorées.`),
+        h('label', { class: 'check' }, mergeBox, h('span', {}, 'Ajouter ces bouteilles et ces notes aux fiches existantes')),
+        h('p', { class: 'field-hint' }, 'Attention : importer deux fois le même fichier avec cette case cochée compterait les bouteilles deux fois.')) : null,
+      withStock || mergeBottles ? section('Où ranger les bouteilles ?', caveChoice ? caveChoice.element : null, field('Casier', casier, 'Les vins sans quantité sont importés comme vins notés hors cave.')) : null,
       plan.items.length ? section('À ajouter', h('ul', { class: 'plain small' }, plan.items.slice(0, 10).map((i) => h('li', {}, [i.wine.name, i.wine.vintage].filter(Boolean).join(' · '))), plan.items.length > 10 ? h('li', { class: 'muted' }, `… et ${plan.items.length - 10} autres`) : null)) : null,
       state.mapping.type < 0 ? h('p', { class: 'callout' }, 'Aucune colonne « type » choisie : les vins sont importés comme « rouge ». Corrigez-les ensuite dans leurs fiches, ou choisissez la colonne du type.') : null,
       list('Lignes rejetées', plan.rejected), list('Doublons ignorés', plan.duplicates), list('À vérifier', plan.warnings),
