@@ -85,5 +85,13 @@ test('listWines trie par nom (ordre français)', () => {
 });
 
 test('emptyData', () => {
-  assert.deepEqual(emptyData(), { schemaVersion: 1, wines: [], settings: { lastBackupAt: null, lastChangeAt: null } });
+  assert.deepEqual(emptyData(), { schemaVersion: 1, wines: [], settings: { lastBackupAt: null, lastChangeAt: null, firstUnsavedChangeAt: null } });
+});
+
+test('firstUnsavedChangeAt garde la plus ancienne modification non sauvegardée', () => {
+  const w = base();
+  let d = addWine(emptyData(), w, 100);
+  d = updateWine(d, w.id, { region: 'Rhône' }, 200);
+  assert.equal(d.settings.firstUnsavedChangeAt, 100);
+  assert.equal(d.settings.lastChangeAt, 200);
 });

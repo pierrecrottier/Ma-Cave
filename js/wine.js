@@ -5,7 +5,7 @@ export const WINE_TYPES = [
 ];
 
 export function emptyData() {
-  return { schemaVersion: 1, wines: [], settings: { lastBackupAt: null, lastChangeAt: null } };
+  return { schemaVersion: 1, wines: [], settings: { lastBackupAt: null, lastChangeAt: null, firstUnsavedChangeAt: null } };
 }
 
 const fold = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
@@ -70,6 +70,10 @@ export function validateWine(w) {
   return errors;
 }
 
+function touched(settings, now) {
+  return { ...settings, lastChangeAt: now, firstUnsavedChangeAt: settings.firstUnsavedChangeAt ?? now };
+}
+
 export function addWine(data, wine, now = Date.now()) {
   const w = normalize(wine);
   const errors = validateWine(w);
@@ -77,7 +81,7 @@ export function addWine(data, wine, now = Date.now()) {
   return {
     ...data,
     wines: [...data.wines, w],
-    settings: { ...data.settings, lastChangeAt: now },
+    settings: touched(data.settings, now),
   };
 }
 
@@ -89,7 +93,7 @@ export function updateWine(data, id, changes, now = Date.now()) {
   if (errors.length) throw new Error(errors.join(' '));
   const wines = data.wines.slice();
   wines[index] = w;
-  return { ...data, wines, settings: { ...data.settings, lastChangeAt: now } };
+  return { ...data, wines, settings: touched(data.settings, now) };
 }
 
 export function listWines(data) {
