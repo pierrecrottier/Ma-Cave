@@ -151,3 +151,22 @@ test('millésime « NM » / « NV » / « non millésimé » accepté à l’imp
   assert.equal(plan.rejected.length, 1);
   assert.equal(plan.rejected[0].line, 6);
 });
+
+test('période de dégustation importée (de / jusqu’à), années invalides ou inversées ignorées avec avertissement', () => {
+  const csv = 'Nom;À boire à partir de;À boire jusqu\'à\n'
+    + 'A;2024;2032\n'     // les deux
+    + 'B;2026;\n'          // début seul
+    + 'C;;2030\n'          // fin seule
+    + 'D;2035;2030\n'      // inversée : ignorée
+    + 'E;bientôt;2030\n'   // illisible : cette borne est ignorée
+    + 'F;;\n';             // rien
+  const p = parseCsv(csv);
+  const m = guessMapping(p.headers);
+  assert.ok(FIELDS.some((f) => f.id === 'drinkFrom') && FIELDS.some((f) => f.id === 'drinkTo'));
+  const plan = buildImportPlan(emptyData(), p, m);
+  const got = Object.fromEntries(plan.items.map((i) => [i.wine.name, [i.wine.drinkFrom, i.wine.drinkTo]]));
+  assert.deepEqual(got, { A: [2024, 2032], B: [2026, null], C: [null, 2030], D: [null, null], E: [null, 2030], F: [null, null] });
+  assert.deepEqual(plan.warnings.map((w) => w.line).sort(), [5, 6]);
+  const d = applyImportPlan(emptyData(), plan, { caveId: emptyData().caves[0].id }, 1);
+  assert.equal(d.wines.length, 6);
+});

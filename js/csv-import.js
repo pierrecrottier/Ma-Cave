@@ -15,6 +15,8 @@ export const FIELDS = [
   { id: 'country', label: 'Pays', hints: ['country', 'pays'] },
   { id: 'appellation', label: 'Appellation', hints: ['appellation', 'sub region', 'subregion'] },
   { id: 'grapes', label: 'Cépages', hints: ['grapes', 'grape', 'cepage', 'varietal'] },
+  { id: 'drinkFrom', label: 'À boire à partir de (année)', hints: ['a boire a partir', 'boire a partir', 'drink from', 'apogee debut'] },
+  { id: 'drinkTo', label: 'À boire jusqu’à (année)', hints: ['a boire jusqu', 'boire jusqu', 'drink until', 'drink to', 'apogee fin'] },
   { id: 'status', label: 'Ma cave / Hors cave', hints: ['statut', 'status', 'ma cave', 'hors cave', 'localisation'] },
   { id: 'quantity', label: 'Quantité en stock', hints: ['quantity', 'quantite', 'bottles', 'bouteilles', 'qty'] },
   { id: 'rating', label: 'Note', hints: ['your rating', 'rating', 'note', 'score'] },
@@ -159,8 +161,20 @@ export function buildImportPlan(data, parsed, mapping) {
       warn('Commentaire sans note : il est ignoré.');
     }
 
+    let drinkFrom = null; let drinkTo = null;
+    for (const [id, label] of [['drinkFrom', 'de'], ['drinkTo', 'jusqu’à']]) {
+      const raw = cell(row, id);
+      if (!raw) continue;
+      if (!/^\d{4}$/.test(raw) || Number(raw) < 1000 || Number(raw) > 2999) { warn(`Période de dégustation (${label}) illisible (« ${raw} ») : ignorée.`); continue; }
+      if (id === 'drinkFrom') drinkFrom = Number(raw); else drinkTo = Number(raw);
+    }
+    if (drinkFrom !== null && drinkTo !== null && drinkFrom > drinkTo) {
+      warn(`Période de dégustation inversée (${drinkFrom} > ${drinkTo}) : ignorée.`);
+      drinkFrom = null; drinkTo = null;
+    }
+
     const wine = newWine({
-      name, type, vintage,
+      name, type, vintage, drinkFrom, drinkTo,
       producer: { name: producer, address: '' },
       region: cell(row, 'region'), country: cell(row, 'country'), appellation: cell(row, 'appellation'),
       grapes: cell(row, 'grapes').split(/[,;/]/).map((g) => g.trim()).filter(Boolean).map((g) => canonicalGrape(g, known)),
