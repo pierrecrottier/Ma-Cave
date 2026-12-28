@@ -96,7 +96,7 @@ function parseStatus(text) {
 /** Genre de spiritueux d'après le texte ; null si non reconnu. */
 const SPIRIT_PATTERNS = [
   ['gin', /\bgin\b/], ['whisky', /whisk(e)?y|bourbon|scotch|single malt/], ['rhum', /\b(rhum|rum|ron)\b/],
-  ['cognac et armagnac', /cognac|armagnac/], ['vodka', /vodka/], ['tequila et mezcal', /tequila|mezcal/], ['liqueur', /liqueur/],
+  ['cognac et armagnac', /cognac|armagnac/], ['calvados', /calvados/], ['vodka', /vodka/], ['tequila et mezcal', /tequila|mezcal/], ['liqueur', /liqueur/],
 ];
 function guessSpiritKind(text) {
   const t = fold(text);

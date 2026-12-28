@@ -5,7 +5,7 @@ export const WINE_TYPES = [
 ];
 
 export const CATEGORIES = ['vin', 'spiritueux'];
-export const SPIRIT_KINDS = ['gin', 'whisky', 'rhum', 'cognac et armagnac', 'vodka', 'tequila et mezcal', 'liqueur', 'autre spiritueux'];
+export const SPIRIT_KINDS = ['gin', 'whisky', 'rhum', 'cognac et armagnac', 'calvados', 'vodka', 'tequila et mezcal', 'liqueur', 'autre spiritueux'];
 
 /** Un vin enregistré avant l'arrivée des catégories (sans champ) est un vin. */
 export const categoryOf = (w) => (w?.category === 'spiritueux' ? 'spiritueux' : 'vin');

@@ -19,7 +19,8 @@ function withGin() {
 
 test('catégories : vin par défaut, genres de spiritueux, un vin ancien sans catégorie reste un vin', () => {
   assert.deepEqual(CATEGORIES, ['vin', 'spiritueux']);
-  assert.ok(['gin', 'whisky', 'rhum'].every((k) => SPIRIT_KINDS.includes(k)));
+  assert.ok(['gin', 'whisky', 'rhum', 'calvados'].every((k) => SPIRIT_KINDS.includes(k)));
+  assert.equal(SPIRIT_KINDS.at(-1), 'autre spiritueux', '« autre » reste en dernier');
   const w = newWine({ name: 'A' });
   assert.equal(w.category, 'vin');
   assert.equal('abv' in w, false, 'plus de degré d’alcool');

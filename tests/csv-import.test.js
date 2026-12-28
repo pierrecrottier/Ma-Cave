@@ -306,3 +306,9 @@ test('vin déjà dans l’appli : ignoré par défaut, ajouté (stock et notes) 
   assert.equal(wineStock(merged, id), 2);
   assert.equal(merged.tastings[0].comment, 'Très bon');
 });
+
+test('un calvados est reconnu comme spiritueux, même sous un autre libellé', () => {
+  const p = parseCsv('Nom;Type\nCalvados Pays d\'Auge Fictif;calvados\nPommeau Test;Calvados Pays d’Auge');
+  const plan = buildImportPlan(emptyData(), p, guessMapping(p.headers));
+  assert.deepEqual(plan.items.map((i) => [i.wine.category, i.wine.type]), [['spiritueux', 'calvados'], ['spiritueux', 'calvados']]);
+});
