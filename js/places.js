@@ -37,3 +37,9 @@ export function regionFor(appellation) {
   if (regionNames.has(fold(appellation))) return '';
   return ancestors(appellation).find((a) => regionNames.has(fold(a))) ?? '';
 }
+
+/** Les régions sous lesquelles un vin est rangé (répartition, profil de goût, liste du filtre) : la sienne et celles qui la contiennent. */
+export function regionLabels(wine) {
+  const own = wine.region ? [wine.region, ...ancestors(wine.region)] : ancestors(wine.appellation ?? '');
+  return [...new Map(own.map((n) => [fold(n), n])).values()];
+}

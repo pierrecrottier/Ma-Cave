@@ -30,3 +30,14 @@ test('carte : une région absente du référentiel reste comptée « hors carte 
   assert.equal(unmappedBottles(d2), 4);
   assert.ok(foreignTiles(d2).every((t) => t.bottles === 0));
 });
+
+test('carte mosaïque : le niveau de couleur d’une case suit son nombre de bouteilles (0 = vide, 1 à 5 = de plus en plus foncé)', async () => {
+  const { heatLevel } = await import('../js/stats.js');
+  assert.equal(heatLevel(0, 24), 0);
+  assert.equal(heatLevel(0, 0), 0);
+  assert.equal(heatLevel(1, 24), 1, 'au moins le niveau 1 dès une bouteille');
+  assert.equal(heatLevel(24, 24), 5, 'la case la plus fournie est la plus foncée');
+  const levels = [1, 3, 6, 12, 18, 24].map((n) => heatLevel(n, 24));
+  assert.deepEqual(levels, [...levels].sort((a, b) => a - b), 'croissant');
+  assert.equal(heatLevel(5, 5), 5, 'une seule case remplie : foncée');
+});

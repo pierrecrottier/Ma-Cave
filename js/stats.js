@@ -5,7 +5,7 @@ import { knownGrapes } from './grapes.js';
 import { REGIONS_REF } from './data/referentiel.js';
 import { collatorFr, fold } from './util.js';
 import { categoryOf } from './wine.js';
-import { wineIsWithin, placesOf } from './places.js';
+import { wineIsWithin, placesOf, regionLabels } from './places.js';
 
 /** Les mêmes données, limitées à une catégorie (« tous » = rien n'est retiré) : toutes les statistiques s'en servent. */
 export function scopeCategory(data, category) {
@@ -29,9 +29,10 @@ export function totals(data) {
 }
 
 export function stockBy(data, by) {
-  const label = { type: (w) => typeLabel(w.type), region: (w) => w.region || 'Sans région' }[by];
+  // Par région : un vin compte dans sa région et dans celles qui la contiennent (même règle que le filtre et la carte).
+  const labels = { type: (w) => [typeLabel(w.type)], region: (w) => { const r = regionLabels(w); return r.length ? r : ['Sans région']; } }[by];
   const map = new Map();
-  for (const i of buildItems(data)) if (i.stock > 0) map.set(label(i.wine), (map.get(label(i.wine)) ?? 0) + i.stock);
+  for (const i of buildItems(data)) if (i.stock > 0) for (const l of labels(i.wine)) map.set(l, (map.get(l) ?? 0) + i.stock);
   return [...map.entries()].map(([l, count]) => ({ label: l, count })).sort((a, b) => b.count - a.count || collatorFr.compare(a.label, b.label));
 }
 
@@ -48,6 +49,12 @@ export const MAP_REGIONS = [
   { region: 'Sud-Ouest', col: 1, row: 4 }, { region: 'Languedoc', col: 2, row: 4 }, { region: 'Provence', col: 3, row: 4 },
   { region: 'Roussillon', col: 2, row: 5 }, { region: 'Corse', col: 4, row: 5 },
 ];
+
+/** Niveau de couleur d'une case de la carte : 0 = vide, 1 à 5 = de plus en plus foncé, au prorata de la case la plus fournie. */
+export function heatLevel(bottles, max) {
+  if (!(bottles > 0) || !(max > 0)) return 0;
+  return Math.max(1, Math.min(5, Math.ceil((bottles / max) * 5)));
+}
 
 export function regionTiles(data) {
   const items = buildItems(data).filter((i) => i.stock > 0);
@@ -82,7 +89,7 @@ const bucketOf = (v) => (v == null ? 'sans' : v < 2018 ? 'avant-2018' : v <= 202
 
 const KEYS = {
   grape: (w) => w.grapes,
-  region: (w) => (w.region ? [w.region] : []),
+  region: (w) => regionLabels(w),
   appellation: (w) => (w.appellation ? [w.appellation] : []),
   type: (w) => [typeLabel(w.type)],
   vintage: (w) => [bucketLabel(bucketOf(w.vintage))],

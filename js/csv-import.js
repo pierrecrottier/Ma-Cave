@@ -78,6 +78,12 @@ function guessType(text) {
   const white = /blanc|white/.test(t);
   const sparkling = /effervescent|sparkling|mousseux|petillant|champagne|cremant/.test(t);
   const sweet = /moelleux|dessert|liquoreux|sweet|doux/.test(t);
+  // Vin muté (vin doux naturel, porto, banyuls…) : reconnu avant « doux », qui le ferait passer pour un moelleux.
+  if (/\bmute\b|mutage|fortified|vin doux naturel|\bvdn\b/.test(t) && !rose) {
+    if (/rouge|red/.test(t)) return { type: 'rouge muté', known: true };
+    if (white) return { type: 'blanc muté', known: true };
+    return { type: 'rouge muté', known: false };
+  }
   if (/rouge|red/.test(t) && !rose) return { type: 'rouge', known: true };
   if (rose) return { type: sparkling ? 'rosé effervescent' : sweet ? 'rosé moelleux' : 'rosé', known: true };
   if (white || sparkling || sweet) return { type: sparkling ? 'blanc effervescent' : sweet ? 'blanc moelleux' : 'blanc sec', known: true };

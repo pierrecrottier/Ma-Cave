@@ -3,7 +3,7 @@ import { h, fill } from './dom.js';
 import { icon } from './icons.js';
 import { topbar, field, chipGroup, guarded, footer, section, confirmDialog, tabs, bar, pill, wineRow, emptyState } from './widgets.js';
 import { addWish, deleteWish } from '../wishes.js';
-import { totals, stockBy, stockByCave, regionTiles, foreignTiles, winesInRegion, unmappedBottles, tasteProfile, scopeCategory } from '../stats.js';
+import { totals, stockBy, stockByCave, regionTiles, foreignTiles, winesInRegion, unmappedBottles, tasteProfile, scopeCategory, heatLevel } from '../stats.js';
 import { CATEGORY_TABS } from './cave.js';
 import { listRef, correctRef, resetRef } from '../referentiel.js';
 import { suggestForDish } from '../plat.js';
@@ -56,6 +56,7 @@ export function statsScreen(ctx) {
     body = h('div', { class: 'stack' },
       chipGroup({ options: [{ value: 'type', label: 'Par type' }, { value: 'region', label: 'Par région' }, { value: 'cave', label: 'Par cave' }], value: v.by, label: 'Répartition', onChange: (b) => { v.by = b; redraw(); } }).element,
       rows.length ? h('ul', { class: 'plain bars' }, rows.map((r) => h('li', { class: 'bar-row' }, h('span', {}, r.label), bar((r.count / max) * 100), h('strong', {}, String(r.count))))) : emptyState('Aucune bouteille en cave.'),
+      v.by === 'region' ? h('p', { class: 'field-hint' }, 'Un vin compte aussi dans les régions qui contiennent la sienne (le Médoc compte dans Bordeaux) : le total des lignes peut dépasser le nombre de bouteilles.') : null,
       h('p', { class: 'field-hint' }, 'Répartition du stock uniquement. Aucune valeur d’achat n’est calculée ni affichée.'));
   } else if (category === 'spiritueux') {
     body = emptyState('La carte ne concerne que les vins.', 'Choisissez « Vins » ou « Tous » pour la voir. La répartition par région des spiritueux est dans l’onglet Répartition.');
@@ -64,8 +65,9 @@ export function statsScreen(ctx) {
     const abroad = foreignTiles(wines);
     const other = unmappedBottles(wines);
     const selected = v.region ? winesInRegion(wines, v.region) : [];
+    const hottest = Math.max(0, ...tiles.map((t) => t.bottles), ...abroad.map((t) => t.bottles));
     const tileButton = (tile, position = '') => h('button', {
-      class: `region${position}${tile.bottles ? ' has' : ''}${v.region === tile.region ? ' on' : ''}`, type: 'button', 'aria-pressed': String(v.region === tile.region),
+      class: `region${position}${tile.bottles ? ` has heat-${heatLevel(tile.bottles, hottest)}` : ''}${v.region === tile.region ? ' on' : ''}`, type: 'button', 'aria-pressed': String(v.region === tile.region),
       'aria-label': `${tile.region} : ${plural(tile.bottles, 'bouteille')}`, onClick: () => { v.region = v.region === tile.region ? null : tile.region; redraw(); },
     }, h('span', { class: 'region-name' }, tile.region), h('strong', {}, String(tile.bottles)));
     body = h('div', { class: 'stack' },

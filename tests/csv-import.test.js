@@ -312,3 +312,10 @@ test('un calvados est reconnu comme spiritueux, même sous un autre libellé', (
   const plan = buildImportPlan(emptyData(), p, guessMapping(p.headers));
   assert.deepEqual(plan.items.map((i) => [i.wine.category, i.wine.type]), [['spiritueux', 'calvados'], ['spiritueux', 'calvados']]);
 });
+
+test('vins mutés : « rouge muté », « blanc muté », « vin doux naturel » reconnus, sans être pris pour un vin moelleux', () => {
+  const p = parseCsv('name,type\nA,Rouge muté\nB,Blanc muté\nC,Vin doux naturel blanc\nD,Red fortified\nE,rouge mutage\nF,Blanc moelleux\nG,Rouge');
+  const plan = buildImportPlan(emptyData(), p, { name: 0, type: 1 });
+  assert.deepEqual(plan.items.map((i) => i.wine.type), ['rouge muté', 'blanc muté', 'blanc muté', 'rouge muté', 'rouge muté', 'blanc moelleux', 'rouge']);
+  assert.equal(plan.warnings.length, 0);
+});

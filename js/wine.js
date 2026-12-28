@@ -1,6 +1,6 @@
 // Fiche vin : modèle, validation et opérations pures (jamais de modification en place).
 export const WINE_TYPES = [
-  'rouge', 'blanc sec', 'blanc moelleux', 'blanc effervescent',
+  'rouge', 'rouge muté', 'blanc sec', 'blanc moelleux', 'blanc muté', 'blanc effervescent',
   'rosé', 'rosé moelleux', 'rosé effervescent',
 ];
 

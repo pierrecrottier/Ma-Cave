@@ -1,6 +1,6 @@
-# Recette de la version complète (0.3.18)
+# Recette de la version complète (0.3.20)
 
-À faire sur l'ordinateur avec des données fictives (`node tools/serve.mjs`, puis http://localhost:8080). Pour repartir de zéro : F12, onglet Application, « Effacer les données du site ». La version affichée en bas de l'accueil doit être 0.3.18.
+À faire sur l'ordinateur avec des données fictives (`node tools/serve.mjs`, puis http://localhost:8080). Pour repartir de zéro : F12, onglet Application, « Effacer les données du site ». La version affichée en bas de l'accueil doit être 0.3.20.
 
 Pour tester sur la taille d'un téléphone : F12, puis l'icône « appareil mobile ». Essayer 375 × 667 (iPhone SE) et 360 × 740 (Android).
 
@@ -12,6 +12,9 @@ Pour tester sur la taille d'un téléphone : F12, puis l'icône « appareil mobi
 ## Ajouter à ma cave
 
 - [ ] Ajouter un vin : recherche de doublon, fiche (plusieurs cépages, liste qui s'enrichit, millésime « NM » accepté), entrée (quantité, contenance préréglée ou libre, achat ou offert), rangement.
+- [ ] **Vins mutés** : les types « rouge muté » et « blanc muté » existent dans la fiche (après « rouge » et « blanc moelleux »), dans les filtres et l'import CSV (« rouge muté », « blanc muté », « vin doux naturel blanc », « fortified »…) ; la liste de types du modèle Excel les propose aussi.
+- [ ] **Carte mosaïque** : la couleur de chaque case s'intensifie avec son nombre de bouteilles (5 niveaux, la case la plus fournie est la plus foncée) ; la case choisie est cerclée. Aucun texte explicatif au-dessus.
+- [ ] **Répartition par région et Mes goûts par région** : même règle que le filtre et la carte (le Médoc compte aussi dans Bordeaux ; un vin sans région mais d'une appellation connue est rangé dans sa région). Une phrase sous la liste le rappelle.
 - [ ] **Hiérarchie des lieux** : un lieu peut être contenu dans un autre (Corbières dans Languedoc, Pauillac dans Médoc dans Bordeaux, Pommard dans Bourgogne). Dans Ma cave, le filtre Région « Languedoc » montre aussi les vins de Corbières ; « Bordeaux » montre aussi les Médoc ; « Médoc » ne montre pas les autres Bordeaux. La liste du filtre propose aussi les régions parentes. Sur la carte, Bordeaux compte les bouteilles du Médoc (elles sont comptées sur les deux cases). Dans une fiche, choisir une appellation connue remplit la région si elle est vide, sans écraser une région déjà saisie. Une région saisie à la main fait foi sur l'appellation.
 - [ ] **Carte** : onglet Carte de « Stats et carte » sans texte explicatif au-dessus de la carte. Les idées de carte (relief, épurée, coupe, mosaïque) sont dans `docs/maquettes/maquettes-carte.html`, à ouvrir depuis le serveur local.
 - [ ] **Spiritueux, régions et pays** : en choisissant « Spiritueux » dans une fiche, les suggestions de région (Highlands, Speyside, Cognac, Pays d'Auge, Jalisco…) et de pays (Écosse, Irlande, Japon, Mexique…) remplacent celles des vins ; en revenant sur « Vin », les listes de vins reviennent. La saisie reste libre.

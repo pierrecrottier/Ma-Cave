@@ -75,3 +75,31 @@ test('carte : une région compte les bouteilles des lieux qu’elle contient', (
   assert.ok(winesInRegion(d2, 'Languedoc').some((i) => i.wine.name === 'Pommard Fictif'));
   assert.equal(unmappedBottles(d2), 0, 'rattaché à une région connue : pas « hors carte »');
 });
+
+test('répartition par région : même règle que le filtre, chaque chiffre annoncé est ce que le lien « Voir dans Ma cave » ouvre', async () => {
+  const { stockBy } = await import('../js/stats.js');
+  const { d } = fixture();
+  const d2 = withWine(d, 'Pommard Fictif', { region: '', appellation: 'Corbières' });
+  const rows = stockBy(d2, 'region');
+  const label = (l) => rows.find((r) => r.label === l)?.count;
+  assert.equal(label('Bordeaux'), 5, 'Bordeaux contient le Médoc (3) et Sauternes (2)');
+  assert.equal(label('Médoc'), 3);
+  assert.equal(label('Languedoc'), 4, 'appellation seule : comptée dans sa région');
+  const items = buildItems(d2);
+  for (const r of rows.filter((x) => x.label !== 'Sans région')) {
+    const shown = applyFilters(items, { ...emptyFilters(), regions: [r.label] }).reduce((n, i) => n + i.stock, 0);
+    assert.equal(shown, r.count, `« ${r.label} » : ${r.count} annoncées, ${shown} dans la liste ouverte`);
+  }
+  const unknown = stockBy(withWine(d, 'Pommard Fictif', { region: '', appellation: 'Appellation inventée' }), 'region');
+  assert.equal(unknown.find((r) => r.label === 'Sans région').count, 4);
+});
+
+test('profil de goût par région : même règle que le filtre', async () => {
+  const { tasteProfile } = await import('../js/stats.js');
+  const { d } = fixture();
+  const items = buildItems(d);
+  for (const r of tasteProfile(d, 'region').rows) {
+    const rated = applyFilters(items, { ...emptyFilters(), scope: 'tous', regions: [r.label] }).filter((i) => i.rating != null).length;
+    assert.equal(rated, r.count, `« ${r.label} »`);
+  }
+});

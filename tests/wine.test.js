@@ -7,8 +7,8 @@ import {
 
 const base = () => newWine({ name: 'Château Fictif', type: 'rouge', vintage: 2018 });
 
-test('types de vin : les sept du cahier', () => {
-  assert.deepEqual(WINE_TYPES, ['rouge', 'blanc sec', 'blanc moelleux', 'blanc effervescent', 'rosé', 'rosé moelleux', 'rosé effervescent']);
+test('types de vin : ceux du cahier et les vins mutés', () => {
+  assert.deepEqual(WINE_TYPES, ['rouge', 'rouge muté', 'blanc sec', 'blanc moelleux', 'blanc muté', 'blanc effervescent', 'rosé', 'rosé moelleux', 'rosé effervescent']);
 });
 
 test('nom obligatoire', () => {

@@ -2,7 +2,7 @@
 import { wineStock, wineLocations, isOffCellar, lotsOfWine } from './cellar.js';
 import { drinkStatus, averageRating } from './tasting.js';
 import { WINE_TYPES, SPIRIT_KINDS, categoryOf } from './wine.js';
-import { wineIsWithin, ancestors } from './places.js';
+import { wineIsWithin, regionLabels } from './places.js';
 
 // Tranches de millésimes des statistiques ; un clic sur l'une d'elles ouvre Ma cave avec la plage correspondante.
 export const VINTAGE_BUCKETS = [
@@ -130,7 +130,7 @@ export function groupItems(items, by = 'region') {
 export function facetValues(items, key) {
   const pick = {
     // Sa région, plus les lieux qui la contiennent (et ceux de l'appellation) : « Languedoc » est proposé pour des Corbières.
-    region: (i) => [i.wine.region, ...ancestors(i.wine.region ?? ''), ...(i.wine.region ? [] : ancestors(i.wine.appellation ?? ''))],
+    region: (i) => regionLabels(i.wine),
     grape: (i) => i.wine.grapes,
     type: (i) => [i.wine.type],
     casier: (i) => i.casiers,
