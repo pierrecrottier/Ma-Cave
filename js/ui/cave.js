@@ -101,7 +101,7 @@ export function caveScreen(ctx) {
   const scoped = category === 'tous' ? items : items.filter((i) => i.category === category);
   const redraw = () => ctx.replace('cave');
 
-  const q = h('input', { type: 'search', value: view.filters.q, placeholder: 'Chercher…', 'aria-label': 'Chercher dans ma cave', autocomplete: 'off' });
+  const q = h('input', { type: 'search', value: view.filters.q, placeholder: 'Chercher', 'aria-label': 'Chercher dans ma cave', autocomplete: 'off' });
   q.addEventListener('input', () => { view.filters.q = q.value; drawList(); });
   const nFilters = activeFilterCount(view.filters);
   const summary = h('p', { class: 'muted', role: 'status' });
@@ -134,7 +134,7 @@ export function caveScreen(ctx) {
     topbar('Ma cave'),
     h('div', { class: 'searchrow' },
       h('div', { class: 'searchbox' }, icon('search'), q),
-      h('button', { class: `btn filter-btn${nFilters ? ' on' : ''}`, type: 'button', 'aria-label': nFilters ? `Filtres (${nFilters} actifs)` : 'Filtres', onClick: () => filterSheet(ctx, view, scoped, redraw) }, icon('filter'), 'Filtres', nFilters ? h('span', { class: 'count-pill' }, String(nFilters)) : null),
+      h('button', { class: `btn filter-btn${nFilters ? ' on' : ''}`, type: 'button', 'aria-label': nFilters ? `Filtres (${nFilters} actifs)` : 'Filtres', onClick: () => filterSheet(ctx, view, scoped, redraw) }, icon('filter'), h('span', { class: 'btn-label' }, 'Filtres'), nFilters ? h('span', { class: 'count-pill' }, String(nFilters)) : null),
       h('button', { class: `icon-btn boxed${view.sort.key !== DEFAULT_SORT.key || view.sort.dir !== 'asc' || view.group !== 'region' ? ' on' : ''}`, type: 'button', 'aria-label': 'Trier', onClick: () => sortSheet(view, redraw) }, icon('sort'))),
     tabs(CATEGORY_TABS, category, (c) => { view.filters = { ...view.filters, category: c, types: [], grapes: [], statuses: [] }; redraw(); }),
     summary,

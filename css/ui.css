@@ -364,3 +364,14 @@ dialog.sheet.center .sheet-body { padding: 24px 20px 12px; max-height: none; }
 .card.stack > p { margin: 0; }
 
 .danger-zone { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); }
+
+.file-picker input.sr-only { width: 1px; height: 1px; min-width: 0; padding: 0; margin: -1px; border: 0; }
+
+/* Petits écrans (≤ 400 px) : la barre de recherche garde assez de place pour son texte. */
+@media (max-width: 400px) {
+  .searchrow { gap: 6px; }
+  .searchbox { gap: 6px; padding: 0 10px; min-width: 0; }
+  .searchbox input { min-width: 0; width: 100%; }
+  .filter-btn { padding: 0 10px; gap: 6px; }
+}
+@media (max-width: 340px) { .filter-btn .btn-label { display: none; } }

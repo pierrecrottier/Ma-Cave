@@ -4,7 +4,7 @@ import { icon } from './icons.js';
 import { topbar, field, chipGroup, guarded, footer, section, confirmDialog, promptDialog, emptyState, filePicker } from './widgets.js';
 import { exportForAI, FORBIDDEN_NOTICE } from '../ai-export.js';
 import { resizeImage } from '../photo.js';
-import { updateWine } from '../wine.js';
+import { updateWine, categoryOf } from '../wine.js';
 import { addCave, renameCave, deleteCave, caveStock } from '../cellar.js';
 import { parseCsv, guessMapping, buildImportPlan, applyImportPlan, FIELDS } from '../csv-import.js';
 import { MIN_PASSWORD_LENGTH } from '../vault.js';
@@ -64,7 +64,7 @@ export function photoScreen(ctx, { wineId }) {
       ctx.back();
     });
   });
-  return h('main', { class: 'screen' }, topbar('Photo du vin', { onBack: ctx.back }),
+  return h('main', { class: 'screen' }, topbar(categoryOf(w) === 'spiritueux' ? 'Photo du spiritueux' : 'Photo du vin', { onBack: ctx.back }),
     h('div', { class: 'wine-head' }, h('h2', { class: 'fiche-name' }, w.name)),
     w.photo ? h('img', { class: 'photo-large', src: w.photo, alt: `Photo de ${w.name}` }) : h('div', { class: 'photo empty large' }, icon('camera'), h('span', {}, 'Pas encore de photo')),
     h('p', { class: 'muted' }, 'Photo redimensionnée puis chiffrée, comme le reste de la cave. Elle n’est jamais envoyée en ligne.'),
@@ -211,7 +211,7 @@ export function importScreen(ctx) {
       go, h('button', { class: 'btn link', type: 'button', onClick: drawMapping }, 'Modifier les colonnes'));
   }
 
-  return h('main', { class: 'screen' }, topbar('Importer un CSV', { onBack: ctx.back }),
+  return h('main', { class: 'screen' }, topbar('Import CSV', { onBack: ctx.back }),
     h('p', { class: 'lead' }, 'Choisissez votre export (par exemple celui de Vivino). Le fichier est lu sur cet appareil, rien n’est envoyé.'),
     h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Fichier CSV'), picker.element), body, errors, footer());
 }

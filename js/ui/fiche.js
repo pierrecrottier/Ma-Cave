@@ -48,7 +48,7 @@ export function ficheScreen(ctx, { wineId, tab = 'fiche' }) {
 
   const openPhoto = () => ctx.go('photo', { wineId });
   const photo = w.photo
-    ? h('button', { class: 'fiche-thumb', type: 'button', 'aria-label': 'Photo du vin : modifier', onClick: openPhoto }, h('img', { src: w.photo, alt: `Photo de ${w.name}` }), h('span', { class: 'thumb-badge' }, icon('camera')))
+    ? h('button', { class: 'fiche-thumb', type: 'button', 'aria-label': spirit ? 'Photo du spiritueux : modifier' : 'Photo du vin : modifier', onClick: openPhoto }, h('img', { src: w.photo, alt: `Photo de ${w.name}` }), h('span', { class: 'thumb-badge' }, icon('camera')))
     : h('button', { class: 'fiche-thumb empty', type: 'button', 'aria-label': 'Ajouter une photo', onClick: openPhoto }, icon('cave', 'thumb-bottle'), h('span', { class: 'thumb-badge' }, icon('camera')));
 
   const years = w.drinkFrom || w.drinkTo ? `${w.drinkFrom ?? '…'}–${w.drinkTo ?? '…'}` : '';
@@ -118,7 +118,7 @@ export function ficheScreen(ctx, { wineId, tab = 'fiche' }) {
     head, actions, errors,
     tabs([{ value: 'fiche', label: 'Fiche' }, { value: 'notes', label: 'Mes notes' }], tab, (t) => ctx.replace('fiche', { wineId, tab: t })),
     body, footer(),
-    tab === 'fiche' ? h('div', { class: 'fiche-bar' }, h('button', { class: 'btn primary wide', type: 'button', onClick: () => ctx.go('tasting', { wineId }) }, icon('glass'), 'J’ai dégusté ce vin')) : null);
+    tab === 'fiche' ? h('div', { class: 'fiche-bar' }, h('button', { class: 'btn primary wide', type: 'button', onClick: () => ctx.go('tasting', { wineId }) }, icon('glass'), spirit ? 'J’ai dégusté ce spiritueux' : 'J’ai dégusté ce vin')) : null);
 }
 
 function data_size(data, lotId) {
