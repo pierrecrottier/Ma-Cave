@@ -16,7 +16,6 @@ export const FIELDS = [
   { id: 'country', label: 'Pays', hints: ['country', 'pays'] },
   { id: 'appellation', label: 'Appellation', hints: ['appellation', 'sub region', 'subregion'] },
   { id: 'grapes', label: 'Cépages', hints: ['grapes', 'grape', 'cepage', 'varietal'] },
-  { id: 'abv', label: 'Degré d’alcool (spiritueux)', hints: ['degre', 'abv', 'alcool', 'alcohol'] },
   { id: 'age', label: 'Âge en années (spiritueux)', hints: ['age (ans)', 'age ans', 'vieillissement', 'age statement', 'age'] },
   { id: 'drinkFrom', label: 'À boire à partir de (année)', hints: ['a boire a partir', 'boire a partir', 'drink from', 'apogee debut'] },
   { id: 'drinkTo', label: 'À boire jusqu’à (année)', hints: ['a boire jusqu', 'boire jusqu', 'drink until', 'drink to', 'apogee fin'] },
@@ -175,14 +174,8 @@ export function buildImportPlan(data, parsed, mapping) {
       if (!g.known) warn(`Type « ${typeText} » non reconnu : « rouge » par défaut.`);
     }
 
-    let abv = null; let age = null;
+    let age = null;
     if (spirit) {
-      const rawAbv = cell(row, 'abv');
-      if (rawAbv) {
-        const t = rawAbv.replace(',', '.').replace(/\s*%\s*(vol\.?)?$/i, '');
-        if (/^\d+(\.\d+)?$/.test(t) && Number(t) > 0 && Number(t) <= 100) abv = Number(t);
-        else warn(`Degré d’alcool illisible (« ${rawAbv} ») : ignoré.`);
-      }
       const rawAge = cell(row, 'age');
       if (rawAge) {
         if (/^\d+$/.test(rawAge) && Number(rawAge) <= 100) age = Number(rawAge);
@@ -244,7 +237,7 @@ export function buildImportPlan(data, parsed, mapping) {
     }
 
     const wine = newWine({
-      name, category, type, vintage, drinkFrom, drinkTo, abv, age,
+      name, category, type, vintage, drinkFrom, drinkTo, age,
       producer: { name: producer, address: '' },
       region: cell(row, 'region'), country: cell(row, 'country'), appellation: cell(row, 'appellation'),
       grapes: spirit ? [] : cell(row, 'grapes').split(/[,;/]/).map((g) => g.trim()).filter(Boolean).map((g) => canonicalGrape(g, known)),

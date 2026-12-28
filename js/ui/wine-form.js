@@ -59,7 +59,7 @@ export function grapesField({ selected, known }) {
 }
 
 
-const EMPTY = { name: '', category: 'vin', type: 'rouge', country: 'France', region: '', appellation: '', producer: { name: '', address: '' }, vintage: null, grapes: [], drinkFrom: null, drinkTo: null, abv: null, age: null };
+const EMPTY = { name: '', category: 'vin', type: 'rouge', country: 'France', region: '', appellation: '', producer: { name: '', address: '' }, vintage: null, grapes: [], drinkFrom: null, drinkTo: null, age: null };
 
 /** Tous les champs d'une fiche. read() renvoie les valeurs saisies ; lève rien : la validation est faite par wine.js. */
 export function wineFields({ wine, known, regions = [], appellations = [], countries = [] }) {
@@ -79,7 +79,6 @@ export function wineFields({ wine, known, regions = [], appellations = [], count
   const category = chipGroup({ options: [{ value: 'vin', label: 'Vin' }, { value: 'spiritueux', label: 'Spiritueux' }], value: categoryOf(w), label: 'Catégorie', onChange: () => syncCategory() });
   const types = chipGroup({ options: WINE_TYPES.map((t) => ({ value: t, label: typeLabel(t) })), value: WINE_TYPES.includes(w.type) ? w.type : 'rouge', label: 'Type de vin' });
   const kinds = chipGroup({ options: SPIRIT_KINDS.map((t) => ({ value: t, label: typeLabel(t) })), value: SPIRIT_KINDS.includes(w.type) ? w.type : null, label: 'Genre de spiritueux' });
-  const abv = h('input', { type: 'text', id: 'f-abv', inputmode: 'decimal', value: w.abv != null ? String(w.abv).replace('.', ',') : '', autocomplete: 'off', placeholder: '40' });
   const age = num('f-age', w.age);
   const grapes = grapesField({ selected: w.grapes, known });
   const syncVintage = () => { vintage.disabled = noVintage.checked; if (noVintage.checked) vintage.value = ''; };
@@ -92,7 +91,7 @@ export function wineFields({ wine, known, regions = [], appellations = [], count
   const prodLabel = h('span', { class: 'field-label' }, 'Producteur');
   const typeBlock = h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Type'), types.element);
   const kindBlock = h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Genre'), kinds.element);
-  const spiritBlock = h('div', { class: 'row-inline' }, field('Degré d’alcool (%)', abv), field('Âge (années)', age));
+  const spiritBlock = h('div', { class: 'row-inline' }, field('Âge (années)', age));
   const vintageBlock = h('div', { class: 'field' }, field('Millésime', vintage), h('label', { class: 'check' }, noVintage, h('span', {}, 'Sans millésime (NM)')));
   const drinkBlock = h('fieldset', { class: 'field' }, h('legend', { class: 'field-label' }, 'Période de dégustation (années)'),
     h('div', { class: 'row-inline' }, field('De', from), field('À', to)),
@@ -127,7 +126,7 @@ export function wineFields({ wine, known, regions = [], appellations = [], count
   return {
     element,
     read: () => ({
-      name: name.value, category: category.get(), type: isSpirit() ? kinds.get() : types.get(), abv: isSpirit() ? abv.value : null, age: isSpirit() ? asNumber(age) : null, country: country.value, region: region.value, appellation: appellation.value,
+      name: name.value, category: category.get(), type: isSpirit() ? kinds.get() : types.get(), age: isSpirit() ? asNumber(age) : null, country: country.value, region: region.value, appellation: appellation.value,
       producer: { name: producer.value, address: address.value },
       vintage: noVintage.checked ? null : parseVintage(vintage.value), grapes: isSpirit() ? [] : grapes.commit(),
       drinkFrom: isSpirit() ? null : asNumber(from), drinkTo: isSpirit() ? null : asNumber(to),

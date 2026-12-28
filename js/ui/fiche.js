@@ -77,7 +77,6 @@ export function ficheScreen(ctx, { wineId, tab = 'fiche' }) {
         infoRow('Pays · région', [w.country, w.region].filter(Boolean).join(' · ')),
         spirit ? null : infoRow('Cépages', w.grapes.join(', ')),
         infoRow(spirit ? 'Distillerie · marque' : 'Producteur', [w.producer.name, w.producer.address].filter(Boolean).join(' — ')),
-        spirit ? infoRow('Degré d’alcool', w.abv != null ? `${String(w.abv).replace('.', ',')} %` : '') : null,
         spirit ? infoRow('Âge', w.age != null ? `${w.age} an${w.age > 1 ? 's' : ''}` : '') : null,
         spirit ? null : infoRow('À boire', w.drinkFrom || w.drinkTo ? `${w.drinkFrom ?? '…'} à ${w.drinkTo ?? '…'} (inclus)` : ''))),
       cardSection('Où sont mes bouteilles ?', locations.length ? `${stock} en stock` : '',

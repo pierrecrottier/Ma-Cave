@@ -9,14 +9,11 @@ export const FORBIDDEN_NOTICE = 'Jamais inclus : prix, noms de cave, casiers, ad
 
 const rating = (n) => `${String(Number.isInteger(n) ? n : n.toFixed(1)).replace('.', ',')}/5`;
 
-const abvText = (n) => `${String(Number.isInteger(n) ? n : n.toFixed(1)).replace('.', ',')} %`;
-
 function describe(w) {
   const label = w.appellation || w.name;
   if (categoryOf(w) === 'spiritueux') {
     const parts = [w.vintage != null ? `${label} ${w.vintage}` : label, w.type];
     if (w.age != null) parts.push(`${w.age} ans`);
-    if (w.abv != null) parts.push(abvText(w.abv));
     return parts.join(' \u00B7 ');
   }
   const parts = [`${label} ${w.vintage ?? '(sans millésime)'}`, w.type];

@@ -43,25 +43,17 @@ export function newWine(fields = {}) {
     id: globalThis.crypto.randomUUID(),
     name: '', category: 'vin', type: 'rouge', country: '', region: '', appellation: '',
     producer: { name: '', address: '' },
-    vintage: null, grapes: [], drinkFrom: null, drinkTo: null, abv: null, age: null,
+    vintage: null, grapes: [], drinkFrom: null, drinkTo: null, age: null,
     ...fields,
   });
 }
 
-/** Nombre décimal saisi à la française (« 43,5 ») ; vide = null ; illisible = NaN (refusé par la validation). */
-const toNumberOrNull = (v) => {
-  if (v === '' || v === undefined || v === null) return null;
-  if (typeof v === 'number') return v;
-  const t = String(v).trim().replace(',', '.').replace(/\s*%$/, '');
-  return t !== '' && /^\d+(\.\d+)?$/.test(t) ? Number(t) : NaN;
-};
-
 function normalize(w) {
   const spirit = categoryOf(w) === 'spiritueux';
+  const { abv: _abandoned, ...rest } = w; // l'ancien champ « degré d'alcool » n'existe plus : il est écarté
   return {
-    ...w,
+    ...rest,
     category: spirit ? 'spiritueux' : 'vin',
-    abv: spirit ? toNumberOrNull(w.abv) : null,
     age: spirit ? toIntOrNull(w.age) : null,
     name: typeof w.name === 'string' ? w.name.trim() : w.name,
     country: trimText(w.country), region: trimText(w.region), appellation: trimText(w.appellation),
@@ -88,7 +80,6 @@ export function validateWine(w) {
   const spirit = categoryOf(w) === 'spiritueux';
   if (!typesFor(spirit ? 'spiritueux' : 'vin').includes(w.type)) errors.push(spirit ? 'Choisissez un genre de spiritueux.' : 'Choisissez un type de vin.');
   if (spirit) {
-    if (w.abv !== null && !(Number.isFinite(w.abv) && w.abv > 0 && w.abv <= 100)) errors.push('Le degré d\u2019alcool doit être compris entre 0 et 100 %.');
     if (w.age !== null && !(Number.isInteger(w.age) && w.age >= 0 && w.age <= 100)) errors.push('L\u2019âge doit être un nombre entier d\u2019années.');
   }
   if (w.vintage !== null && !isYear(w.vintage)) errors.push('Le millésime doit être une année, par exemple 2018.');
