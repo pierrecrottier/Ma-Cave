@@ -179,7 +179,9 @@ test('wineLocations ignore les rangements vides ; isOffCellar ; lotsOfWine ; mov
   assert.equal(isOffCellar(d2, w.id), false);
   d2 = removeBottles(d2, { placementId: d2.placements[0].id, qty: 2, reason: 'bu', date: '2026-12-25' }, 3);
   assert.deepEqual(wineLocations(d2, w.id), []);
-  assert.equal(isOffCellar(d2, w.id), false, 'un vin déjà passé en cave n\'est pas « hors cave »');
+  assert.equal(isOffCellar(d2, w.id), true, 'dernière bouteille sortie : stock 0 = « hors cave »');
+  const d3 = addEntry(d2, entry(w, cave, { qty: 1, placements: [{ caveId: cave, casier: 'A2', qty: 1 }] }), 4);
+  assert.equal(isOffCellar(d3, w.id), false, 'une bouteille de retour : il revient dans la cave');
   assert.equal(lotsOfWine(d2, w.id).length, 1);
   assert.equal(movementsOfWine(d2, w.id).length, 1);
 });

@@ -49,12 +49,23 @@ test('buildItems : stock, statut, emplacements, note, date d\'entrée', () => {
   assert.equal(items.find((i) => i.wine.id === wines.hors.id).offCellar, true);
 });
 
-test('portée : « cave » = en stock, « hors-cave », « all »', () => {
+test('portée : « cave » = stock > 0 ; « hors-cave » = stock 0 (jamais entré OU dernière bouteille sortie) ; « all »', () => {
   const { d } = fixture();
   const items = buildItems(d, 2026);
   assert.equal(applyFilters(items, F()).length, 6);
-  assert.deepEqual(names(applyFilters(items, F({ scope: 'hors-cave' }))), ['Vin de passage']);
+  assert.ok(applyFilters(items, F()).every((i) => i.stock > 0 && !i.offCellar));
+  const off = applyFilters(items, F({ scope: 'hors-cave' }));
+  assert.deepEqual(names(off).sort(), ['Bouteille vide', 'Vin de passage'], 'le vin entièrement bu est aussi « hors cave »');
+  assert.ok(off.every((i) => i.stock === 0 && i.offCellar));
   assert.equal(applyFilters(items, F({ scope: 'all' })).length, 8);
+});
+
+test('un produit à stock 0 n\'est jamais dans la liste de Ma cave, et y revient dès qu\'il a une bouteille', () => {
+  const { d, wines, c1 } = fixture();
+  const empty = wines.vide ?? d.wines.find((w) => w.name === 'Bouteille vide');
+  assert.ok(!names(applyFilters(buildItems(d, 2026), F())).includes('Bouteille vide'));
+  const d2 = addEntry(d, { wineId: empty.id, size: 75, qty: 1, origin: 'achat', date: '2026-12-01', placements: [{ caveId: c1, casier: 'Z9', qty: 1 }] }, 9);
+  assert.ok(names(applyFilters(buildItems(d2, 2026), F())).includes('Bouteille vide'));
 });
 
 test('recherche texte : sans accents ni casse, sur nom, appellation, région, producteur, cépage, millésime', () => {

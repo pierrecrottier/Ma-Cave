@@ -94,7 +94,7 @@ const PROFILE_BY = [
 const NEVER_TITLE = { grape: 'Cépages jamais notés', region: 'Régions jamais notées', appellation: 'Appellations jamais notées', type: 'Types jamais notés', vintage: 'Millésimes jamais notés', producer: 'Producteurs jamais notés' };
 
 function filtersForGroup(by, label) {
-  const f = { ...emptyFilters(), scope: 'all' };
+  const f = emptyFilters();
   if (by === 'grape') f.grapes = [label];
   else if (by === 'region') f.regions = [label];
   else if (by === 'type') f.types = [label.toLowerCase()];

@@ -1,6 +1,6 @@
-# Recette de la version complète (0.3.13)
+# Recette de la version complète (0.3.14)
 
-À faire sur l'ordinateur avec des données fictives (`node tools/serve.mjs`, puis http://localhost:8080). Pour repartir de zéro : F12, onglet Application, « Effacer les données du site ». La version affichée en bas de l'accueil doit être 0.3.13.
+À faire sur l'ordinateur avec des données fictives (`node tools/serve.mjs`, puis http://localhost:8080). Pour repartir de zéro : F12, onglet Application, « Effacer les données du site ». La version affichée en bas de l'accueil doit être 0.3.14.
 
 Pour tester sur la taille d'un téléphone : F12, puis l'icône « appareil mobile ». Essayer 375 × 667 (iPhone SE) et 360 × 740 (Android).
 
@@ -19,6 +19,7 @@ Pour tester sur la taille d'un téléphone : F12, puis l'icône « appareil mobi
 
 - [ ] **Filtre Millésime libre** (Ma cave, Filtres) : taper une année de début et/ou de fin (une seule borne suffit), ou glisser les deux curseurs ; le nombre de vins du bouton « Voir N articles » change en direct ; « Sans millésime » s'ajoute à la plage ; « Tous les millésimes » efface. Un clic sur une tranche des statistiques ouvre Ma cave avec la plage correspondante.
 - [ ] Ma cave : onglets Tous / Vins / Spiritueux, recherche texte, bouton Filtres (compteur ; pas de Cépage ni de Période pour les spiritueux), bouton Trier, regroupement par région.
+- [ ] **Ma cave ne liste que des produits avec au moins une bouteille.** Le filtre n'a plus de choix « Afficher » ; pour ne voir qu'une cave, utiliser « Cave » (avec plusieurs caves). Sortir la dernière bouteille d'un produit : il quitte Ma cave, il reste dans « Nouvelle notation » (section « Autres fiches ») et dans « Ajouter un vin » (recherche de doublon) ; sa fiche est atteignable depuis « Nouvelle notation » (Voir la fiche). Y ajouter une bouteille le fait revenir dans Ma cave.
 - [ ] Fiche : bouteilles par emplacement, historique des entrées (prix, lieu), photo (le titre dit « spiritueux » pour un spiritueux).
 - [ ] Fiche : le bouton du bas dit « J'ai dégusté ce vin » ou « ce spiritueux » selon la catégorie.
 - [ ] Sortir une bouteille, annuler la sortie ; transférer vers un autre casier ou une autre cave.

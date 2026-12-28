@@ -62,7 +62,8 @@ function placementsOfWine(data, wineId) {
 
 export const wineStock = (data, wineId) => placementsOfWine(data, wineId).reduce((n, p) => n + placementStock(data, p.id), 0);
 export const caveStock = (data, caveId) => data.placements.filter((p) => p.caveId === caveId).reduce((n, p) => n + placementStock(data, p.id), 0);
-export const isOffCellar = (data, wineId) => lotsOfWine(data, wineId).length === 0;
+/** « Hors cave » = aucune bouteille en stock : jamais entré, ou dernière bouteille sortie. Il revient dans la cave dès qu'on en ajoute une. */
+export const isOffCellar = (data, wineId) => wineStock(data, wineId) === 0;
 
 export function movementsOfWine(data, wineId) {
   const ids = new Set(placementsOfWine(data, wineId).map((p) => p.id));

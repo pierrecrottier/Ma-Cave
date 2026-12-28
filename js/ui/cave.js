@@ -85,7 +85,7 @@ function vintageField(draft, items, refresh) {
 }
 
 function filterSheet(ctx, view, items, done) {
-  const draft = JSON.parse(JSON.stringify(view.filters));
+  const draft = { ...JSON.parse(JSON.stringify(view.filters)), scope: 'cave' }; // Ma cave ne liste que les produits en stock
   const caveOptions = ctx.data.caves.map((c) => ({ value: c.id, label: c.name }));
   const groups = {};
   const count = h('span', {});
@@ -100,7 +100,6 @@ function filterSheet(ctx, view, items, done) {
   const vintage = vintageField(draft, items, () => refresh());
   const body = (close) => {
     const sections = [
-      make('scope', [{ value: 'cave', label: 'Dans ma cave' }, { value: 'hors-cave', label: 'Hors cave' }, { value: 'all', label: 'Tous' }], 'Afficher', false),
       make('types', opts(facetValues(items, 'type'), typeLabel), 'Type'),
       make('regions', opts(facetValues(items, 'region')), 'Région'),
       spirits ? null : make('grapes', opts(facetValues(items, 'grape')), 'Cépage'),
@@ -114,7 +113,7 @@ function filterSheet(ctx, view, items, done) {
       h('div', { class: 'sticky-actions' },
         h('button', { class: 'btn', type: 'button', onClick: () => {
           Object.assign(draft, { ...emptyFilters(), q: draft.q, category: draft.category });
-          for (const [key, g] of Object.entries(groups)) g.set(key === 'scope' ? 'cave' : []);
+          for (const [key, g] of Object.entries(groups)) g.set([]);
           vintage.reset();
           refresh();
         } }, 'Réinitialiser'),
@@ -149,6 +148,7 @@ function sortSheet(view, done) {
 export function caveScreen(ctx) {
   const view = ctx.view.cave;
   const items = buildItems(ctx.data, ctx.year);
+  view.filters.scope = 'cave'; // Ma cave : uniquement les produits avec au moins une bouteille
   const category = view.filters.category ?? 'tous';
   const scoped = category === 'tous' ? items : items.filter((i) => i.category === category);
   const redraw = () => ctx.replace('cave');
