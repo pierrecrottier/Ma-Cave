@@ -4,12 +4,15 @@ import { newWine, addWine, canonicalGrape, parseVintage, categoryOf } from './wi
 import { suggestionLists } from './referentiel.js';
 import { addEntry } from './cellar.js';
 import { addTasting } from './tasting.js';
-import { fold, localDay } from './util.js';
+import { fold, localDay, isCurrency, DEFAULT_CURRENCY } from './util.js';
 
 export const FIELDS = [
   { id: 'name', label: 'Nom du vin', required: true, hints: ['wine name', 'name', 'nom', 'vin', 'cuvee'] },
+  // « exact » : colonne reconnue seulement sous ce nom précis (« Adresse du producteur » n'est pas « Producteur »).
+  { id: 'address', label: 'Adresse du producteur', exact: true, hints: ['adresse du producteur', 'adresse producteur', 'producer address'] },
   { id: 'producer', label: 'Producteur', hints: ['winery', 'producer', 'producteur', 'domaine', 'chateau'] },
   { id: 'vintage', label: 'Millésime', hints: ['vintage', 'millesime', 'annee', 'year'] },
+  { id: 'noVintage', label: 'Sans millésime (oui / non)', exact: true, hints: ['sans millesime', 'non millesime'] },
   { id: 'type', label: 'Type', hints: ['type', 'style', 'couleur', 'color'] },
   { id: 'category', label: 'Catégorie (vin / spiritueux)', hints: ['categorie', 'category'] },
   { id: 'region', label: 'Région', hints: ['region'] },
@@ -20,8 +23,11 @@ export const FIELDS = [
   { id: 'drinkFrom', label: 'À boire à partir de (année)', hints: ['a boire a partir', 'boire a partir', 'drink from', 'apogee debut'] },
   { id: 'drinkTo', label: 'À boire jusqu’à (année)', hints: ['a boire jusqu', 'boire jusqu', 'drink until', 'drink to', 'apogee fin'] },
   { id: 'size', label: 'Contenance (cl)', hints: ['contenance', 'volume', 'bottle size', 'taille', 'format'] },
+  { id: 'outflag', label: 'Hors cave (oui / non)', exact: true, hints: ['hors cave', 'hors-cave'] },
   { id: 'status', label: 'Ma cave / Hors cave', hints: ['statut', 'status', 'ma cave', 'hors cave', 'localisation'] },
   { id: 'quantity', label: 'Quantité en stock', hints: ['quantity', 'quantite', 'bottles', 'bouteilles', 'qty'] },
+  { id: 'price', label: 'Prix unitaire', hints: ['prix unitaire', 'prix', 'price'] },
+  { id: 'currency', label: 'Devise', hints: ['devise', 'currency', 'monnaie'] },
   { id: 'rating', label: 'Note', hints: ['your rating', 'rating', 'note', 'score'] },
   { id: 'comment', label: 'Commentaire', hints: ['review', 'comment', 'commentaire', 'notes de degustation', 'tasting note'] },
   { id: 'date', label: 'Date de dégustation', hints: ['date', 'scan date', 'tasted', 'rated'] },
@@ -62,7 +68,7 @@ export function guessMapping(headers) {
       idx = folded.findIndex((h, i) => !used.has(i) && h === hint);
       if (idx >= 0) break;
     }
-    if (idx < 0) idx = folded.findIndex((h, i) => !used.has(i) && f.hints.some((hint) => h.includes(hint)));
+    if (idx < 0 && !f.exact) idx = folded.findIndex((h, i) => !used.has(i) && f.hints.some((hint) => h.includes(hint)));
     map[f.id] = idx;
     if (idx >= 0) used.add(idx);
   }
@@ -88,6 +94,18 @@ function guessType(text) {
   if (rose) return { type: sparkling ? 'rosé effervescent' : sweet ? 'rosé moelleux' : 'rosé', known: true };
   if (white || sparkling || sweet) return { type: sparkling ? 'blanc effervescent' : sweet ? 'blanc moelleux' : 'blanc sec', known: true };
   return { type: 'rouge', known: false };
+}
+
+/** Entier écrit « 2019.0 » ou « 2,0 » par un tableur : ramené à « 2019 » ; tout autre texte reste tel quel. */
+const wholeNumber = (raw) => String(raw ?? '').trim().replace(/^(\d+)[.,]0+$/, '$1');
+
+/** Oui / non d'une case : true, false, null (vide) ou undefined (texte non reconnu). */
+function parseYesNo(text) {
+  const t = fold(text).trim();
+  if (!t) return null;
+  if (/^(oui|o|yes|y|true|vrai|x|1)$/.test(t)) return true;
+  if (/^(non|n|no|false|faux|0)$/.test(t)) return false;
+  return undefined;
 }
 
 /** Lit la colonne « Ma cave / Hors cave ». null = vide ou non reconnu. */
@@ -150,9 +168,15 @@ export function buildImportPlan(data, parsed, mapping) {
 
   /** Bouteilles (statut, quantité, contenance) et note d'une ligne. */
   const readStock = (row, spirit, warn) => {
-    const rawQty = cell(row, 'quantity');
+    const rawQty = wholeNumber(cell(row, 'quantity'));
     const rawStatus = cell(row, 'status');
-    const status = parseStatus(rawStatus);
+    let status = parseStatus(rawStatus);
+    // Colonne « Hors cave » (oui / vide) : oui = hors cave ; non = en cave ; vide = la quantité décide.
+    const rawFlag = cell(row, 'outflag');
+    const flag = parseYesNo(rawFlag);
+    if (flag === undefined) warn(`« Hors cave » : « ${rawFlag} » non reconnu (oui ou non attendu) : la quantité décide.`);
+    else if (flag === true) status = 'out';
+    else if (flag === false && status === null) status = 'in';
     let quantity = 0;
     if (rawQty) {
       if (/^\d+$/.test(rawQty)) quantity = Number(rawQty);
@@ -190,7 +214,20 @@ export function buildImportPlan(data, parsed, mapping) {
     } else if (cell(row, 'comment')) {
       warn('Commentaire sans note : il est ignoré.');
     }
-    return { quantity, size, tasting };
+    // Prix et devise : portés par l'entrée, donc seulement s'il y a des bouteilles. Euro par défaut.
+    let price = null; let currency = DEFAULT_CURRENCY;
+    const rawPrice = cell(row, 'price');
+    if (rawPrice && quantity > 0) {
+      const n = Number(rawPrice.replace(/\s/g, '').replace(/[^\d.,-]/g, '').replace(',', '.'));
+      if (rawPrice.replace(/[^\d]/g, '') && Number.isFinite(n) && n >= 0) price = n; else warn(`Prix illisible (« ${rawPrice} ») : ignoré.`);
+    } else if (rawPrice) {
+      warn('Prix ignoré : ce vin n’a pas de bouteille en cave (le prix est attaché à l’entrée).');
+    }
+    const rawCurrency = cell(row, 'currency').toUpperCase();
+    if (price !== null && rawCurrency) {
+      if (isCurrency(rawCurrency)) currency = rawCurrency; else warn(`Devise « ${rawCurrency} » inconnue : euro par défaut.`);
+    }
+    return { quantity, size, tasting, price, currency };
   };
 
   parsed.rows.forEach((row, index) => {
@@ -199,8 +236,9 @@ export function buildImportPlan(data, parsed, mapping) {
     const name = cell(row, 'name');
     if (!name) { plan.rejected.push({ line, reason: 'Le nom du vin est vide.' }); return; }
 
-    const rawVintage = cell(row, 'vintage');
+    const rawVintage = wholeNumber(cell(row, 'vintage'));
     const vintage = parseVintage(rawVintage);
+    if (parseYesNo(cell(row, 'noVintage')) === true && vintage !== null && !Number.isNaN(vintage)) warn(`Millésime ${vintage} renseigné alors que la ligne est « sans millésime » : l’année est gardée.`);
     if (Number.isNaN(vintage) || (vintage !== null && (vintage < 1000 || vintage > 2999))) { plan.rejected.push({ line, reason: `Millésime illisible (« ${rawVintage} »).` }); return; }
 
     const producer = cell(row, 'producer');
@@ -239,18 +277,18 @@ export function buildImportPlan(data, parsed, mapping) {
 
     let age = null;
     if (spirit) {
-      const rawAge = cell(row, 'age');
+      const rawAge = wholeNumber(cell(row, 'age'));
       if (rawAge) {
         if (/^\d+$/.test(rawAge) && Number(rawAge) <= 100) age = Number(rawAge);
         else warn(`Âge illisible (« ${rawAge} ») : ignoré.`);
       }
     }
 
-    const { quantity, size, tasting } = readStock(row, spirit, warn);
+    const { quantity, size, tasting, price, currency } = readStock(row, spirit, warn);
 
     let drinkFrom = null; let drinkTo = null;
     for (const [id, label] of spirit ? [] : [['drinkFrom', 'de'], ['drinkTo', 'jusqu’à']]) {
-      const raw = cell(row, id);
+      const raw = wholeNumber(cell(row, id));
       if (!raw) continue;
       if (!/^\d{4}$/.test(raw) || Number(raw) < 1000 || Number(raw) > 2999) { warn(`Période de dégustation (${label}) illisible (« ${raw} ») : ignorée.`); continue; }
       if (id === 'drinkFrom') drinkFrom = Number(raw); else drinkTo = Number(raw);
@@ -262,11 +300,11 @@ export function buildImportPlan(data, parsed, mapping) {
 
     const wine = newWine({
       name, category, type, vintage, drinkFrom, drinkTo, age,
-      producer: { name: producer, address: '' },
+      producer: { name: producer, address: cell(row, 'address') },
       region: cell(row, 'region'), country: cell(row, 'country'), appellation: cell(row, 'appellation'),
       grapes: spirit ? [] : cell(row, 'grapes').split(/[,;/]/).map((g) => g.trim()).filter(Boolean).map((g) => canonicalGrape(g, known)),
     });
-    const item = { line, wine, quantity, size, tasting, extras: [] };
+    const item = { line, wine, quantity, size, tasting, price, currency, extras: [] };
     seen.set(k, { wine, item });
     plan.items.push(item);
   });
@@ -276,10 +314,10 @@ export function buildImportPlan(data, parsed, mapping) {
 /** Applique l'aperçu validé. Les vins sans quantité sont notés « hors cave ». `mergeExisting` : ajoute aussi le stock et les notes aux vins déjà présents. */
 export function applyImportPlan(data, plan, { caveId, casier = 'À ranger', mergeExisting = false }, now = Date.now()) {
   let d = data;
-  const give = (wine, { quantity, size, tasting }) => {
+  const give = (wine, { quantity, size, tasting, price = null, currency = DEFAULT_CURRENCY }) => {
     if (quantity > 0) {
       d = addEntry(d, {
-        wineId: wine.id, size: size ?? (categoryOf(wine) === 'spiritueux' ? 70 : 75), qty: quantity, origin: 'achat', date: localDay(new Date(now)),
+        wineId: wine.id, size: size ?? (categoryOf(wine) === 'spiritueux' ? 70 : 75), qty: quantity, origin: 'achat', date: localDay(new Date(now)), price, currency,
         placements: [{ caveId, casier, qty: quantity }],
       }, now);
     }

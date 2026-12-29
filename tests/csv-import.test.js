@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyData, validateData } from '../js/model.js';
 import { newWine, addWine } from '../js/wine.js';
-import { wineStock } from '../js/cellar.js';
+import { wineStock, addCave } from '../js/cellar.js';
 import { parseCsv, guessMapping, buildImportPlan, applyImportPlan, FIELDS } from '../js/csv-import.js';
 
 const CSV = '\uFEFFWine name,Winery,Vintage,Region,Country,Quantity,Your Rating,Review,Date\r\n'
@@ -318,4 +318,72 @@ test('vins mutés : « rouge muté », « blanc muté », « vin doux naturel »
   const plan = buildImportPlan(emptyData(), p, { name: 0, type: 1 });
   assert.deepEqual(plan.items.map((i) => i.wine.type), ['rouge muté', 'blanc muté', 'blanc muté', 'rouge muté', 'rouge muté', 'blanc moelleux', 'rouge']);
   assert.equal(plan.warnings.length, 0);
+});
+
+// ---------- fichier « complet » : colonne Hors cave (oui / vide), prix, devise, adresse, sans millésime ----------
+
+const FULL_HEADERS = ['Nom du vin ou spiritueux', 'Catégorie', 'Producteur', 'Millésime', 'Type / genre', 'Région', 'Pays', 'Appellation', 'Cépages',
+  'À boire à partir de', 'À boire jusqu’à', 'Âge (ans)', 'Hors Cave', 'Quantité en stock', 'Contenance (cl)', 'Note', 'Commentaire',
+  'Date de dégustation', 'Sans millésime', 'Adresse du producteur', 'Prix unitaire', 'Devise'];
+
+test('modèle complet : les 22 colonnes sont reconnues, chacune une seule fois', () => {
+  const m = guessMapping(FULL_HEADERS);
+  const idx = Object.entries(m).filter(([, i]) => i >= 0).map(([, i]) => i).sort((a, b) => a - b);
+  assert.deepEqual(idx, FULL_HEADERS.map((_, i) => i), 'colonne non reconnue ou prise deux fois');
+  assert.equal(m.outflag, 12); assert.equal(m.status, -1);
+  assert.equal(m.address, 19); assert.equal(m.producer, 2);
+  assert.equal(m.price, 20); assert.equal(m.currency, 21); assert.equal(m.noVintage, 18);
+});
+
+test('« Ma cave / Hors cave » (ancien modèle) reste le statut, pas la case oui / vide', () => {
+  const m = guessMapping(['Nom du vin ou spiritueux', 'Ma cave / Hors cave', 'Quantité en stock']);
+  assert.equal(m.status, 1); assert.equal(m.outflag, -1);
+});
+
+test('colonne « Hors cave » : oui = hors cave (quantité ignorée), vide ou non = la quantité décide', () => {
+  const p = parseCsv('Nom;Hors Cave;Quantité en stock\nA;Oui;\nB;;2\nC;Non;3\nD;Oui;4\nE;Non;\nF;peut-être;2');
+  const plan = buildImportPlan(emptyData(), p, guessMapping(p.headers));
+  assert.deepEqual(plan.items.map((i) => i.quantity), [0, 2, 3, 0, 1, 2]);
+  const said = (line) => plan.warnings.filter((w) => w.line === line).map((w) => w.reason).join(' | ');
+  assert.equal(said(2), '', 'oui sans quantité : rien à signaler, c’est un vin hors cave');
+  assert.match(said(5), /quantité est ignorée/);
+  assert.match(said(6), /1 bouteille/, '« non » sans quantité : en cave, 1 bouteille');
+  assert.match(said(7), /non reconnu/);
+});
+
+test('nombres entiers écrits « 2019.0 » ou « 2,0 » (export de tableur) : acceptés', () => {
+  const p = parseCsv('Nom;Millésime;Quantité en stock;À boire à partir de;À boire jusqu’à\nA;2019.0;2,0;2024.0;2030.0');
+  const plan = buildImportPlan(emptyData(), p, guessMapping(p.headers));
+  assert.equal(plan.rejected.length, 0);
+  const it = plan.items[0];
+  assert.deepEqual([it.wine.vintage, it.quantity, it.wine.drinkFrom, it.wine.drinkTo], [2019, 2, 2024, 2030]);
+});
+
+test('prix unitaire et devise : portés par l’entrée de la ligne, euro par défaut, jamais pour un vin sans bouteille', () => {
+  const p = parseCsv('Nom;Quantité en stock;Prix unitaire;Devise\nA;2;12,50;EUR\nB;1;30;ars\nC;1;abc;EUR\nD;1;10;XXX\nE;1;15;\nF;;15;EUR\nG;1;0;EUR');
+  const plan = buildImportPlan(emptyData(), p, guessMapping(p.headers));
+  const got = plan.items.map((i) => [i.price, i.currency]);
+  assert.deepEqual(got, [[12.5, 'EUR'], [30, 'ARS'], [null, 'EUR'], [10, 'EUR'], [15, 'EUR'], [null, 'EUR'], [0, 'EUR']]);
+  const said = (line) => plan.warnings.filter((w) => w.line === line).map((w) => w.reason).join(' | ');
+  assert.match(said(4), /Prix illisible/);
+  assert.match(said(5), /Devise « XXX » inconnue/);
+  assert.match(said(7), /Prix ignoré/, 'prix sur une ligne sans bouteille : signalé, jamais perdu en silence');
+  const withCave = addCave(emptyData(), { name: 'Cave Test' }, 1);
+  const d2 = applyImportPlan(withCave, plan, { caveId: withCave.caves[0].id });
+  const lot = (name) => d2.lots.find((l) => l.wineId === d2.wines.find((w) => w.name === name).id);
+  assert.deepEqual([lot('A').price, lot('A').currency], [12.5, 'EUR']);
+  assert.deepEqual([lot('B').price, lot('B').currency], [30, 'ARS']);
+  assert.equal(lot('C').price, null);
+  assert.deepEqual(validateData(d2), []);
+});
+
+test('adresse du producteur et « sans millésime »', () => {
+  const p = parseCsv('Nom;Producteur;Adresse du producteur;Millésime;Sans millésime\nA;Dom X;1 rue Test 75000 Paris;;oui\nB;Dom Y;;2020;oui\nC;Dom Z;;2021;non');
+  const plan = buildImportPlan(emptyData(), p, guessMapping(p.headers));
+  assert.equal(plan.items[0].wine.producer.name, 'Dom X');
+  assert.equal(plan.items[0].wine.producer.address, '1 rue Test 75000 Paris');
+  assert.equal(plan.items[0].wine.vintage, null);
+  assert.equal(plan.items[1].wine.vintage, 2020, 'l’année saisie est gardée');
+  assert.match(plan.warnings.find((w) => w.line === 3).reason, /sans millésime/i);
+  assert.equal(plan.items[2].wine.vintage, 2021);
 });
