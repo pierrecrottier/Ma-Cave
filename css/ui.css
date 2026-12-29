@@ -111,6 +111,8 @@
 .stepper-value { font-family: var(--serif); font-size: 28px; width: 76px; min-height: 48px; text-align: center; border: 1.5px solid var(--line); border-radius: var(--r-card); background: #fff; color: inherit; padding: 0 4px; }
 .rating { display: flex; flex-direction: column; gap: 4px; }
 .rating-text { font-family: var(--serif); font-size: 22px; }
+.rating-row { display: flex; align-items: center; gap: 10px; }
+.rating-row input[type="range"] { flex: 1; min-width: 0; }
 .placed { font-weight: 600; color: var(--err); margin: 0; }
 .placed.ok { color: var(--ok); }
 .option { background: #fff; border: 1px solid var(--line); border-radius: var(--r-card); padding: 12px; }

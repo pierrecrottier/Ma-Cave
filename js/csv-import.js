@@ -203,13 +203,13 @@ export function buildImportPlan(data, parsed, mapping) {
     const rawRating = cell(row, 'rating').replace(',', '.');
     if (rawRating) {
       const r = Number(rawRating);
-      if (Number.isFinite(r) && r > 0 && r <= 5) {
+      if (Number.isFinite(r) && Math.round(r * 10) / 10 > 0 && r <= 5) {
         const rawDate = cell(row, 'date');
         const day = parseDay(rawDate);
         if (rawDate && !day) warn(`Date illisible (« ${rawDate} ») : la date du jour est utilisée.`);
-        tasting = { rating: r, comment: cell(row, 'comment'), date: day };
+        tasting = { rating: Math.round(r * 10) / 10, comment: cell(row, 'comment'), date: day };
       } else {
-        warn(`La note (${cell(row, 'rating')}) n\u2019est pas comprise entre 0,5 et 5 : elle est ignorée.`);
+        warn(`La note (${cell(row, 'rating')}) n\u2019est pas comprise entre 0,1 et 5 : elle est ignorée.`);
       }
     } else if (cell(row, 'comment')) {
       warn('Commentaire sans note : il est ignoré.');

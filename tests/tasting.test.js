@@ -70,3 +70,15 @@ test('un vin sans période affiche « inconnu » et se garde en cave', () => {
   const d2 = addEntry(d, { wineId: w.id, size: 75, qty: 1, origin: 'offert', placements: [{ caveId: d.caves[0].id, casier: 'A1', qty: 1 }] }, 2);
   assert.equal(drinkStatus(d2.wines[0], 2026), 'inconnu');
 });
+
+test('dégustation : la note se règle au dixième (3,9), arrondie au dixième près', () => {
+  const { d, w } = base();
+  let d2 = addTasting(d, { wineId: w.id, date: '2026-12-20', rating: 3.9 }, 2);
+  assert.equal(d2.tastings[0].rating, 3.9);
+  d2 = addTasting(d2, { wineId: w.id, date: '2026-12-21', rating: 4.04 }, 3);
+  assert.equal(d2.tastings[1].rating, 4);
+  d2 = updateTasting(d2, d2.tastings[0].id, { rating: 3.94 }, 4);
+  assert.equal(d2.tastings[0].rating, 3.9);
+  assert.throws(() => addTasting(d, { wineId: w.id, date: '2026-12-20', rating: 0.04 }, 2), 'moins de 0,05 : arrondi à 0, refusé');
+  assert.ok(Math.abs(averageRating(d2, w.id) - 3.95) < 1e-9, 'moyenne de 3,9 et 4');
+});

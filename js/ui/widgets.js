@@ -178,14 +178,17 @@ export async function guarded(errBox, fn) {
 
 /** Note sur 5 par demi-points (curseur accessible). Renvoie { element, get() }. */
 export function ratingInput(initial = 4) {
-  // Une note importée (par exemple 3,7) garde sa valeur : le pas passe à 0,1 si elle n'est pas un demi-point.
-  const step = (initial * 2) % 1 === 0 ? '0.5' : '0.1';
-  const input = h('input', { type: 'range', min: '0.5', max: '5', step, value: String(initial), 'aria-label': 'Note sur 5' });
+  // Pas de 0,1 : on peut régler 3,9. Les boutons − et + affinent d'un dixième à la fois.
+  const input = h('input', { type: 'range', min: '0.5', max: '5', step: '0.1', value: String(initial), 'aria-label': 'Note sur 5' });
   const text = h('output', { class: 'rating-text', 'aria-live': 'polite' });
-  const show = () => { text.textContent = ratingText(Number(input.value)); };
+  const minus = h('button', { class: 'icon-btn round', type: 'button', 'aria-label': 'Baisser la note d’un dixième', onClick: () => nudge(-0.1) }, '−');
+  const plus = h('button', { class: 'icon-btn round', type: 'button', 'aria-label': 'Monter la note d’un dixième', onClick: () => nudge(0.1) }, '+');
+  const value = () => Math.round(Number(input.value) * 10) / 10;
+  const show = () => { text.textContent = ratingText(value()); minus.disabled = value() <= 0.5; plus.disabled = value() >= 5; };
+  const nudge = (delta) => { input.value = String(Math.min(5, Math.max(0.5, Math.round((value() + delta) * 10) / 10))); show(); };
   input.addEventListener('input', show);
   show();
-  return { element: h('div', { class: 'rating' }, text, input), get: () => Number(input.value) };
+  return { element: h('div', { class: 'rating' }, text, h('div', { class: 'rating-row' }, minus, input, plus)), get: value };
 }
 
 /** Lit un nombre saisi avec une virgule ou un point ; null si vide, NaN si illisible. */

@@ -1,6 +1,6 @@
-# Recette de la version complète (0.3.22)
+# Recette de la version complète (0.3.23)
 
-À faire sur l'ordinateur avec des données fictives (`node tools/serve.mjs`, puis http://localhost:8080). Pour repartir de zéro : F12, onglet Application, « Effacer les données du site ». La version affichée en bas de l'accueil doit être 0.3.22.
+À faire sur l'ordinateur avec des données fictives (`node tools/serve.mjs`, puis http://localhost:8080). Pour repartir de zéro : F12, onglet Application, « Effacer les données du site ». La version affichée en bas de l'accueil doit être 0.3.23.
 
 Pour tester sur la taille d'un téléphone : F12, puis l'icône « appareil mobile ». Essayer 375 × 667 (iPhone SE) et 360 × 740 (Android).
 
@@ -33,6 +33,10 @@ Pour tester sur la taille d'un téléphone : F12, puis l'icône « appareil mobi
 - [ ] Sortir une bouteille, annuler la sortie ; transférer vers un autre casier ou une autre cave.
 - [ ] Nouvelle notation (bouton de l'accueil) : un vin de la cave (avec sortie d'une bouteille) et un produit hors cave. Modifier et supprimer une note.
 - [ ] **Supprimer une fiche** (Modifier la fiche, tout en bas) : la fenêtre annonce ce qui sera effacé (bouteilles, notes, historique) ; « Annuler » ne change rien ; « Supprimer la fiche » retire le vin de Ma cave.
+
+## Modifications de la version 0.3.23
+
+- [ ] **Note au dixième** : sur la jauge d'une dégustation, la glissière avance de 0,1 en 0,1 (on peut noter 3,9) ; les boutons − et + de part et d'autre affinent d'un dixième. La note s'affiche « 3,9 sur 5 » dans la fiche et dans les listes. À l'import, une note comme 3,94 est arrondie à 3,9.
 
 ## Modifications de la version 0.3.22
 

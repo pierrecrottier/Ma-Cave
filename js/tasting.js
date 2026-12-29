@@ -13,16 +13,19 @@ export const STATUS_LABELS = {
   inconnu: 'Période inconnue',
 };
 
+/** La note se règle au dixième (3,9) : tout ce qui est plus fin est arrondi. */
+export const roundRating = (r) => Math.round(r * 10) / 10;
+
 function checkRating(rating) {
-  if (!(typeof rating === 'number' && Number.isFinite(rating) && rating > 0 && rating <= 5)) {
-    fail('La note doit être comprise entre 0,5 et 5.');
+  if (!(typeof rating === 'number' && Number.isFinite(rating) && roundRating(rating) > 0 && rating <= 5)) {
+    fail('La note doit être comprise entre 0,1 et 5.');
   }
 }
 
 export function addTasting(data, { wineId, date, rating, comment = '' }, now = Date.now()) {
   if (!data.wines.some((w) => w.id === wineId)) fail('Vin introuvable.');
   checkRating(rating);
-  const t = { id: newId(), wineId, date: date || isoDay(now), rating, comment: String(comment).trim() };
+  const t = { id: newId(), wineId, date: date || isoDay(now), rating: roundRating(rating), comment: String(comment).trim() };
   return touch({ ...data, tastings: [...data.tastings, t] }, now);
 }
 
@@ -31,6 +34,7 @@ export function updateTasting(data, id, changes, now = Date.now()) {
   if (!old) fail('Dégustation introuvable.');
   const next = { ...old, ...changes, id, wineId: old.wineId };
   checkRating(next.rating);
+  next.rating = roundRating(next.rating);
   next.comment = String(next.comment ?? '').trim();
   return touch({ ...data, tastings: data.tastings.map((t) => (t.id === id ? next : t)) }, now);
 }

@@ -387,3 +387,10 @@ test('adresse du producteur et « sans millésime »', () => {
   assert.match(plan.warnings.find((w) => w.line === 3).reason, /sans millésime/i);
   assert.equal(plan.items[2].wine.vintage, 2021);
 });
+
+test('import : une note au dixième (3,9) est gardée, une note à trois décimales est arrondie', () => {
+  const p = parseCsv('name,vintage,rating\nA,2020,"3,9"\nB,2020,3.94\n');
+  const plan = buildImportPlan(emptyData(), p, { name: 0, vintage: 1, rating: 2 });
+  assert.equal(plan.items.find((i) => i.wine.name === 'A').tasting.rating, 3.9);
+  assert.equal(plan.items.find((i) => i.wine.name === 'B').tasting.rating, 3.9);
+});
