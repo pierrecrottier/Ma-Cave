@@ -7,6 +7,8 @@ import { DEFAULT_CURRENCY, isCurrency } from './util.js';
 
 export const MOVEMENT_REASONS = ['bu', 'offert', 'vendu', 'casse'];
 export const ORIGINS = ['achat', 'offert'];
+/** Casier par défaut quand on n'en indique pas : les bouteilles restent comptées en cave, à ranger plus tard. */
+export const UNSORTED = 'À ranger';
 
 const fail = (msg) => { throw new Error(msg); };
 const isoDay = (now) => new Date(now).toISOString().slice(0, 10);
@@ -96,8 +98,7 @@ export function addEntry(data, e, now = Date.now()) {
   const merged = new Map();
   for (const pl of e.placements) {
     if (!data.caves.some((c) => c.id === pl.caveId)) fail('Cave introuvable.');
-    const casier = String(pl.casier ?? '').trim();
-    if (!casier) fail('Le casier est obligatoire.');
+    const casier = String(pl.casier ?? '').trim() || UNSORTED;
     if (!Number.isInteger(pl.qty) || pl.qty < 1) fail('Chaque emplacement doit contenir au moins une bouteille.');
     const rangee = String(pl.rangee ?? '').trim();
     const key = `${pl.caveId}\u0000${casier.toLowerCase()}\u0000${rangee.toLowerCase()}`;
@@ -113,6 +114,25 @@ export function addEntry(data, e, now = Date.now()) {
   };
   const placements = [...merged.values()].map((p) => ({ id: newId(), lotId: lot.id, ...p }));
   return touch({ ...data, lots: [...data.lots, lot], placements: [...data.placements, ...placements] }, now);
+}
+
+/** Corrige les informations d'une entrée (date, prix, devise, lieu et date d'achat, ou « offert par »). La quantité, la contenance et l'origine ne changent pas. */
+export function updateLot(data, lotId, changes, now = Date.now()) {
+  const lot = data.lots.find((l) => l.id === lotId);
+  if (!lot) fail('Entrée introuvable.');
+  const has = (k) => Object.hasOwn(changes, k);
+  const price = !has('price') ? lot.price : (changes.price === null || changes.price === undefined || changes.price === '' ? null : Number(changes.price));
+  if (price !== null && (!Number.isFinite(price) || price < 0)) fail('Le prix doit être un nombre positif.');
+  const currency = has('currency') ? changes.currency : (lot.currency ?? DEFAULT_CURRENCY);
+  if (!isCurrency(currency)) fail('Devise inconnue : choisissez-en une dans la liste.');
+  const text = (k) => (has(k) ? String(changes[k] ?? '').trim() : lot[k]);
+  const purchase = lot.origin === 'achat';
+  const next = {
+    ...lot, price, currency, date: has('date') && changes.date ? changes.date : lot.date,
+    place: purchase ? text('place') : '', boughtOn: purchase ? (has('boughtOn') ? changes.boughtOn || '' : lot.boughtOn) : '',
+    offeredBy: purchase ? '' : text('offeredBy'),
+  };
+  return touch({ ...data, lots: data.lots.map((l) => (l.id === lotId ? next : l)) }, now);
 }
 
 // ---------- sorties, transferts, annulation ----------

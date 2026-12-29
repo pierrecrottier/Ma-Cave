@@ -4,7 +4,7 @@ import { emptyData } from '../js/model.js';
 import { newWine, addWine } from '../js/wine.js';
 import { addCave, addEntry, removeBottles } from '../js/cellar.js';
 import { addTasting } from '../js/tasting.js';
-import { buildItems, applyFilters, sortItems, groupItems, queryWines, facetValues, VINTAGE_BUCKETS, vintageFilter, vintageSpan, activeFilterCount, emptyFilters } from '../js/query.js';
+import { buildItems, applyFilters, sortItems, groupItems, queryWines, facetValues, facetCounts, VINTAGE_BUCKETS, vintageFilter, vintageSpan, activeFilterCount, emptyFilters } from '../js/query.js';
 
 // Cave fictive : 6 vins en cave, 1 vin dégusté hors cave, 1 vin entièrement bu.
 function fixture() {
@@ -185,4 +185,30 @@ test('millésime libre : filtre vide = aucun filtre, compteur de critères, éte
   assert.deepEqual(vintageFilter('avant-2018'), { min: null, max: 2017, none: false });
   assert.deepEqual(vintageFilter('2022-apres'), { min: 2022, max: null, none: false });
   assert.deepEqual(vintageFilter('sans'), { min: null, max: null, none: true });
+});
+
+test('filtre par appellation : une ou plusieurs, contenues comprises ; compté dans les critères actifs', () => {
+  const { d, wines } = fixture();
+  const items = buildItems(d, 2026);
+  const names = (f) => applyFilters(items, { ...emptyFilters(), ...f }).map((i) => i.wine.name).sort();
+  assert.deepEqual(names({ appellations: ['Pommard'] }), ['Pommard Fictif']);
+  assert.deepEqual(names({ appellations: ['pommard', 'Pauillac'] }), ['Pauillac Fictif', 'Pommard Fictif'], 'accents et casse ignorés');
+  assert.deepEqual(names({ appellations: ['Chablis'] }), [], 'aucun vin de cette appellation');
+  assert.deepEqual(names({ appellations: [] }).length, 6, 'aucun choix : pas de filtre');
+  // Choisir une appellation inclut celles qu'elle contient (Saint-Émilion contient Saint-Émilion Grand Cru).
+  const se = { ...d, wines: d.wines.map((w) => (w.id === wines.sau.id ? { ...w, appellation: 'Saint-Émilion Grand Cru' } : w)) };
+  const fromSe = applyFilters(buildItems(se, 2026), { ...emptyFilters(), appellations: ['Saint-Émilion'] }).map((i) => i.wine.name);
+  assert.deepEqual(fromSe, ['Sauternes Fictif']);
+  assert.equal(activeFilterCount({ ...emptyFilters(), appellations: ['Pommard'] }), 1);
+  assert.deepEqual(facetValues(items, 'appellation'), ['Alsace Grand Cru', 'Gevrey-Chambertin', 'Pauillac', 'Pommard', 'Sauternes']);
+});
+
+test('facetCounts : chaque valeur avec le nombre d’articles, régions contenantes comprises', () => {
+  const { d } = fixture();
+  const items = buildItems(d, 2026);
+  assert.deepEqual(facetCounts(items, 'grape').find((c) => c.value === 'Pinot noir'), { value: 'Pinot noir', count: 2 });
+  assert.deepEqual(facetCounts(items, 'appellation').map((c) => c.value), facetValues(items, 'appellation'));
+  const bordeaux = facetCounts(items, 'region').find((c) => c.value === 'Bordeaux');
+  assert.equal(bordeaux.count, 2, 'Sauternes + Pauillac (Médoc est dans Bordeaux)');
+  assert.deepEqual(facetCounts(items, 'type').map((c) => c.value), facetValues(items, 'type'));
 });

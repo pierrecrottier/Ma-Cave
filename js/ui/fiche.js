@@ -1,16 +1,18 @@
 // Fiche du vin (C2) : informations, où sont les bouteilles, historique des entrées, dégustations, actions.
-import { h } from './dom.js';
+import { h, busy } from './dom.js';
 import { icon } from './icons.js';
-import { topbar, section, pill, tabs, confirmDialog, guarded, ratingText, footer, emptyState } from './widgets.js';
-import { wineStock, wineLocations, lotsOfWine, movementsOfWine, cancelMovement } from '../cellar.js';
+import { topbar, section, pill, tabs, confirmDialog, guarded, ratingText, footer, emptyState, openSheet, field, parseDecimal } from './widgets.js';
+import { wineFields, errorList } from './wine-form.js';
+import { suggestionLists } from '../referentiel.js';
+import { wineStock, wineLocations, lotsOfWine, movementsOfWine, cancelMovement, updateLot, deleteWine, wineDeletionImpact, lastCurrency } from '../cellar.js';
 import { drinkStatus, tastingsOfWine, averageRating, deleteTasting } from '../tasting.js';
 import { typeLabel } from '../query.js';
-import { categoryOf, vintageText } from '../wine.js';
-import { formatDay, formatRating, casierLabel, formatMoney } from '../util.js';
+import { categoryOf, vintageText, updateWine } from '../wine.js';
+import { formatDay, formatRating, casierLabel, formatMoney, CURRENCIES } from '../util.js';
 
 const REASON = { bu: 'Bu', offert: 'Offert', vendu: 'Vendu', casse: 'Cassé', transfert: 'Transfert' };
 
-function entryLine(l) {
+function entryLine(l, onEdit) {
   const head = `${l.qty} × ${String(l.size).replace('.', ',')} cl · ${l.origin === 'offert' ? 'Offert' : 'Achat'}`;
   const bits = [];
   if (l.origin === 'achat') {
@@ -21,13 +23,14 @@ function entryLine(l) {
     if (l.offeredBy) bits.push(`Offert par ${l.offeredBy}`);
     bits.push(l.price != null ? `${formatMoney(l.price, l.currency)} l’unité` : 'prix non renseigné');
   }
-  return h('li', { class: 'entry' }, h('strong', {}, head), h('span', { class: 'muted' }, formatDay(l.date)), h('span', { class: 'row-sub' }, bits.join(' · ')));
+  return h('li', { class: 'entry' }, h('strong', {}, head), h('span', { class: 'muted' }, formatDay(l.date)), h('span', { class: 'row-sub' }, bits.join(' · ')),
+    h('span', { class: 'inline-actions' }, h('button', { class: 'btn small', type: 'button', 'aria-label': `Modifier l’entrée du ${formatDay(l.date)}`, onClick: () => onEdit(l) }, icon('edit'), 'Modifier')));
 }
 
 /** Bloc blanc avec son titre à l'intérieur et, à droite, un texte court (stock, nombre d'entrées). */
 function cardSection(title, aside, ...children) {
   return h('section', { class: 'card-block' },
-    h('div', { class: 'card-head' }, h('h2', { class: 'block-title' }, title), aside ? h('span', { class: 'muted' }, aside) : null),
+    h('div', { class: 'card-head' }, h('h2', { class: 'block-title' }, title), aside ? (typeof aside === 'string' ? h('span', { class: 'muted' }, aside) : aside) : null),
     ...children);
 }
 
@@ -35,7 +38,63 @@ function infoRow(label, value) {
   return value ? h('div', { class: 'info' }, h('dt', {}, label), h('dd', {}, value)) : null;
 }
 
-export function ficheScreen(ctx, { wineId, tab = 'fiche' }) {
+const count = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
+
+/** Formulaire de la fiche, à la place des informations : mêmes champs que la création, enregistrés sans changer d'écran. */
+function editBlock(ctx, w, done) {
+  const lists = suggestionLists(ctx.data);
+  const fields = wineFields({ wine: w, known: lists.grapes, ...lists });
+  const errs = h('ul', { class: 'error', role: 'alert' });
+  const delErr = h('p', { class: 'error', role: 'alert' });
+  const submit = h('button', { class: 'btn primary', type: 'submit' }, 'Enregistrer');
+  const remove = async () => {
+    const i = wineDeletionImpact(ctx.data, w.id);
+    const lost = [i.bottles ? `${count(i.bottles, 'bouteille')} en stock` : null, i.tastings ? count(i.tastings, 'note') : null,
+      i.entries || i.movements ? 'l’historique des entrées et des sorties' : null].filter(Boolean);
+    const message = `« ${w.name} » sera effacé${lost.length ? ` avec : ${lost.join(', ')}` : ''}. Cette action est définitive : seule une sauvegarde permet de le retrouver.`;
+    if (!(await confirmDialog({ title: 'Supprimer cette fiche ?', message, confirm: 'Supprimer la fiche', danger: true }))) return;
+    await guarded(delErr, async () => { await ctx.update((d) => deleteWine(d, w.id, ctx.now())); ctx.tab('cave'); });
+  };
+  return h('form', { class: 'card-block stack', onSubmit: async (e) => {
+    e.preventDefault();
+    errs.replaceChildren();
+    await busy(submit, 'Enregistrement…', async () => {
+      try { await ctx.update((d) => updateWine(d, w.id, fields.read(), ctx.now())); done(); } catch (err) { errs.replaceChildren(...errorList(err)); }
+    });
+  } },
+  h('h2', { class: 'block-title' }, 'Modifier la fiche'), fields.element, errs,
+  h('div', { class: 'actions row' }, h('button', { class: 'btn', type: 'button', onClick: done }, 'Annuler'), submit),
+  h('section', { class: 'danger-zone stack' }, delErr, h('button', { class: 'btn danger', type: 'button', onClick: remove }, 'Supprimer cette fiche')));
+}
+
+/** Corriger une entrée : date, prix et devise, lieu et date d'achat (ou « offert par »). */
+function editLot(ctx, lot, done) {
+  const errs = h('p', { class: 'error', role: 'alert' });
+  const date = h('input', { type: 'date', value: lot.date, required: true });
+  const price = h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', value: lot.price != null ? String(lot.price).replace('.', ',') : '' });
+  const currency = h('select', { 'aria-label': 'Devise du prix', class: 'currency-select' }, CURRENCIES.map((c) => h('option', { value: c.code }, c.label)));
+  currency.value = lot.currency ?? lastCurrency(ctx.data);
+  const place = h('input', { type: 'text', autocomplete: 'off', value: lot.place ?? '' });
+  const boughtOn = h('input', { type: 'date', value: lot.boughtOn ?? '' });
+  const offeredBy = h('input', { type: 'text', autocomplete: 'off', value: lot.offeredBy ?? '' });
+  return openSheet('Modifier l’entrée', (close) => h('form', { class: 'stack', onSubmit: async (e) => {
+    e.preventDefault();
+    const amount = parseDecimal(price.value);
+    if (price.value.trim() !== '' && amount === null) { errs.textContent = 'Le prix doit être un nombre, par exemple 18,50.'; return; }
+    await guarded(errs, async () => {
+      await ctx.update((d) => updateLot(d, lot.id, { date: date.value, price: amount, currency: currency.value, place: place.value, boughtOn: boughtOn.value, offeredBy: offeredBy.value }, ctx.now()));
+      close(true);
+    });
+  } },
+  h('p', { class: 'muted' }, `${lot.qty} × ${String(lot.size).replace('.', ',')} cl · ${lot.origin === 'offert' ? 'Offert' : 'Achat'} : la quantité et la contenance ne changent pas ici.`),
+  field('Date d’entrée', date),
+  field(lot.origin === 'offert' ? 'Prix unitaire (facultatif)' : 'Prix unitaire', h('div', { class: 'price-row' }, price, currency)),
+  ...(lot.origin === 'offert' ? [field('Offert par', offeredBy)] : [field('Lieu d’achat', place), field('Date d’achat', boughtOn)]),
+  errs,
+  h('div', { class: 'actions row' }, h('button', { class: 'btn', type: 'button', onClick: () => close(false) }, 'Annuler'), h('button', { class: 'btn primary', type: 'submit' }, 'Enregistrer')))).then((saved) => { if (saved) done(); });
+}
+
+export function ficheScreen(ctx, { wineId, tab = 'fiche', edit = false }) {
   const w = ctx.data.wines.find((x) => x.id === wineId);
   if (!w) return h('main', { class: 'screen' }, topbar('Fiche du vin', { onBack: ctx.back }), emptyState('Ce vin n’existe plus.'));
   const stock = wineStock(ctx.data, wineId);
@@ -44,6 +103,8 @@ export function ficheScreen(ctx, { wineId, tab = 'fiche' }) {
   const rating = averageRating(ctx.data, wineId);
   const errors = h('p', { class: 'error', role: 'alert' });
   const refresh = () => ctx.replace('fiche', { wineId, tab });
+  const editing = edit && tab === 'fiche';
+  const startEdit = () => ctx.replace('fiche', { wineId, tab: 'fiche', edit: true });
 
   const openPhoto = () => ctx.go('photo', { wineId });
   const photo = w.photo
@@ -53,7 +114,7 @@ export function ficheScreen(ctx, { wineId, tab = 'fiche' }) {
   const years = w.drinkFrom || w.drinkTo ? `${w.drinkFrom ?? '…'}–${w.drinkTo ?? '…'}` : '';
   const statusPill = pill(status);
   if (statusPill && years) statusPill.textContent += ` · ${years}`;
-  const head = h('div', { class: 'fiche-head' }, photo,
+  const head = editing ? null : h('div', { class: 'fiche-head' }, photo,
     h('div', {},
       h('h2', { class: 'fiche-name' }, w.name),
       h('p', { class: 'muted' }, [w.appellation, vintageText(w)].filter(Boolean).join(' · ')),
@@ -72,7 +133,9 @@ export function ficheScreen(ctx, { wineId, tab = 'fiche' }) {
     const lots = lotsOfWine(ctx.data, wineId).slice().sort((a, b) => b.date.localeCompare(a.date));
     const moves = movementsOfWine(ctx.data, wineId);
     body = h('div', {},
-      cardSection('Informations', null, h('dl', { class: 'infos' },
+      editing ? editBlock(ctx, w, refresh) : cardSection('Informations', h('button', { class: 'btn small', type: 'button', onClick: startEdit }, icon('edit'), 'Modifier'), h('dl', { class: 'infos' },
+        infoRow('Appellation', w.appellation),
+        infoRow('Millésime', spirit ? (w.vintage != null ? String(w.vintage) : '') : vintageText(w)),
         infoRow('Pays · région', [w.country, w.region].filter(Boolean).join(' · ')),
         spirit ? null : infoRow('Cépages', w.grapes.join(', ')),
         infoRow(spirit ? 'Distillerie · marque' : 'Producteur', [w.producer.name, w.producer.address].filter(Boolean).join(' — ')),
@@ -86,7 +149,7 @@ export function ficheScreen(ctx, { wineId, tab = 'fiche' }) {
             h('strong', {}, `× ${l.qty}`))))
           : h('p', { class: 'muted' }, lots.length ? 'Plus aucune bouteille en cave.' : 'Ce vin n’est pas dans votre cave : seules vos notes sont gardées.')),
       lots.length ? cardSection('Historique des entrées', `${lots.length} entrée${lots.length > 1 ? 's' : ''} en tout`,
-        h('ul', { class: 'plain' }, lots.map(entryLine)),
+        h('ul', { class: 'plain' }, lots.map((l) => entryLine(l, (lot) => editLot(ctx, lot, refresh)))),
         h('p', { class: 'field-hint' }, 'Ces informations restent dans l’appli. Elles ne figurent jamais dans l’export pour l’IA.')) : null,
       moves.length ? cardSection('Sorties et transferts', null, h('ul', { class: 'plain' }, moves.map((m) => h('li', { class: `entry${m.cancelled ? ' cancelled' : ''}` },
         h('strong', {}, `${REASON[m.reason]} · ${m.qty} bouteille${m.qty > 1 ? 's' : ''}${m.cancelled ? ' (annulé)' : ''}`),
@@ -113,11 +176,11 @@ export function ficheScreen(ctx, { wineId, tab = 'fiche' }) {
   }
 
   return h('main', { class: 'screen' },
-    topbar('Fiche du vin', { onBack: ctx.back, right: h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Modifier la fiche', onClick: () => ctx.go('editwine', { wineId }) }, icon('edit')) }),
+    topbar('Fiche du vin', { onBack: ctx.back, right: h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Modifier la fiche', onClick: startEdit }, icon('edit')) }),
     head, actions, errors,
     tabs([{ value: 'fiche', label: 'Fiche' }, { value: 'notes', label: 'Mes notes' }], tab, (t) => ctx.replace('fiche', { wineId, tab: t })),
     body, footer(),
-    tab === 'fiche' ? h('div', { class: 'fiche-bar' }, h('button', { class: 'btn primary wide', type: 'button', onClick: () => ctx.go('tasting', { wineId }) }, icon('glass'), spirit ? 'J’ai dégusté ce spiritueux' : 'J’ai dégusté ce vin')) : null);
+    tab === 'fiche' && !editing ? h('div', { class: 'fiche-bar' }, h('button', { class: 'btn primary wide', type: 'button', onClick: () => ctx.go('tasting', { wineId }) }, icon('glass'), spirit ? 'J’ai dégusté ce spiritueux' : 'J’ai dégusté ce vin')) : null);
 }
 
 function data_size(data, lotId) {

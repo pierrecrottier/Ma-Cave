@@ -1,7 +1,7 @@
 // Statistiques de stock (jamais de valeur d'achat), carte par région et profil de goût.
 import { buildItems, VINTAGE_BUCKETS, typeLabel } from './query.js';
 import { caveStock } from './cellar.js';
-import { knownGrapes } from './grapes.js';
+import { refNames } from './referentiel.js';
 import { REGIONS_REF } from './data/referentiel.js';
 import { collatorFr, fold } from './util.js';
 import { categoryOf } from './wine.js';
@@ -113,7 +113,7 @@ export function tasteProfile(data, by) {
   let never = [];
   if (by === 'grape') {
     const rated = new Set(rows.map((r) => fold(r.label)));
-    never = knownGrapes(data.wines).filter((g) => !rated.has(fold(g)));
+    never = refNames(data, 'grapes').filter((g) => !rated.has(fold(g)));
   } else if (by !== 'vintage') {
     never = [...groups.entries()].filter(([, r]) => r.length === 0).map(([l]) => l).sort(collatorFr.compare);
   }

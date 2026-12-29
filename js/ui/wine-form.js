@@ -1,7 +1,7 @@
 // Fiche vin : champs réutilisables (création, modification, vin dégusté hors cave).
 import { h, fill, busy } from './dom.js';
 import { field, topbar, footer, chipGroup } from './widgets.js';
-import { WINE_TYPES, SPIRIT_KINDS, canonicalGrape, parseVintage, categoryOf } from '../wine.js';
+import { typesFor, canonicalGrape, parseVintage, categoryOf } from '../wine.js';
 import { typeLabel } from '../query.js';
 import { regionFor } from '../places.js';
 
@@ -78,8 +78,8 @@ export function wineFields({ wine, known, regions = [], appellations = [], count
   const from = num('f-from', w.drinkFrom);
   const to = num('f-to', w.drinkTo);
   const category = chipGroup({ options: [{ value: 'vin', label: 'Vin' }, { value: 'spiritueux', label: 'Spiritueux' }], value: categoryOf(w), label: 'Catégorie', onChange: () => syncCategory() });
-  const types = chipGroup({ options: WINE_TYPES.map((t) => ({ value: t, label: typeLabel(t) })), value: WINE_TYPES.includes(w.type) ? w.type : 'rouge', label: 'Type de vin' });
-  const kinds = chipGroup({ options: SPIRIT_KINDS.map((t) => ({ value: t, label: typeLabel(t) })), value: SPIRIT_KINDS.includes(w.type) ? w.type : null, label: 'Genre de spiritueux' });
+  const types = chipGroup({ options: typesFor('vin').map((t) => ({ value: t, label: typeLabel(t) })), value: typesFor('vin').includes(w.type) ? w.type : 'rouge', label: 'Type de vin' });
+  const kinds = chipGroup({ options: typesFor('spiritueux').map((t) => ({ value: t, label: typeLabel(t) })), value: typesFor('spiritueux').includes(w.type) ? w.type : null, label: 'Genre de spiritueux' });
   const age = num('f-age', w.age);
   const grapes = grapesField({ selected: w.grapes, known });
   const syncVintage = () => { vintage.disabled = noVintage.checked; if (noVintage.checked) vintage.value = ''; };
@@ -108,8 +108,6 @@ export function wineFields({ wine, known, regions = [], appellations = [], count
     prodLabel.textContent = sp ? 'Distillerie · marque' : 'Producteur';
     typeBlock.hidden = sp; kindBlock.hidden = !sp; spiritBlock.hidden = !sp;
     grapes.element.hidden = sp; drinkBlock.hidden = sp;
-    noVintage.parentElement.hidden = sp;
-    if (sp) { noVintage.checked = false; syncVintage(); }
   }
 
   // Choisir une appellation connue remplit la région (Corbières → Languedoc), sans écraser une région déjà saisie.

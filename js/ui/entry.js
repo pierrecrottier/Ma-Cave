@@ -1,13 +1,13 @@
 // Ajouter un vin à la cave : recherche de doublon (B1), fiche, entrée (B3/C6), rangement (B4), confirmation (B5).
 import { h, fill } from './dom.js';
 import { icon } from './icons.js';
-import { topbar, field, chipGroup, stepper, guarded, footer, wineRow, emptyState, section, parseDecimal, confirmDialog } from './widgets.js';
+import { topbar, field, chipGroup, stepper, guarded, footer, wineRow, section, parseDecimal } from './widgets.js';
 import { wineFormScreen } from './wine-form.js';
-import { addEntry, casiersOfCave, casierContents, wineStock, deleteWine, wineDeletionImpact, lastCurrency } from '../cellar.js';
-import { addWine, updateWine, newWine, categoryOf, vintageText } from '../wine.js';
+import { addEntry, casiersOfCave, wineStock, UNSORTED, lastCurrency } from '../cellar.js';
+import { addWine, newWine, categoryOf, vintageText } from '../wine.js';
 import { deleteWish } from '../wishes.js';
 import { suggestionLists } from '../referentiel.js';
-import { buildItems, fold, facetValues } from '../query.js';
+import { buildItems, fold } from '../query.js';
 import { localDay, formatDay, formatMoney, CURRENCIES } from '../util.js';
 
 function steps(active) {
@@ -51,28 +51,6 @@ export function newWineScreen(ctx, { name = '', fromWish = null }) {
       });
       ctx.replace('entry', { wineId: wine.id });
     },
-  });
-}
-
-const count = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
-
-export function editWineScreen(ctx, { wineId }) {
-  const wine = ctx.data.wines.find((w) => w.id === wineId);
-  const errors = h('p', { class: 'error', role: 'alert' });
-  const remove = async () => {
-    const i = wineDeletionImpact(ctx.data, wineId);
-    const lost = [i.bottles ? `${count(i.bottles, 'bouteille')} en stock` : null, i.tastings ? count(i.tastings, 'note') : null,
-      i.entries || i.movements ? 'l’historique des entrées et des sorties' : null].filter(Boolean);
-    const message = `« ${wine.name} » sera effacé${lost.length ? ` avec : ${lost.join(', ')}` : ''}. Cette action est définitive : seule une sauvegarde permet de le retrouver.`;
-    if (!(await confirmDialog({ title: 'Supprimer cette fiche ?', message, confirm: 'Supprimer la fiche', danger: true }))) return;
-    await guarded(errors, async () => { await ctx.update((d) => deleteWine(d, wineId, ctx.now())); ctx.tab('cave'); });
-  };
-  return wineFormScreen({
-    wine, known: suggestionLists(ctx.data).grapes, ...suggestionLists(ctx.data),
-    onCancel: ctx.back,
-    onSave: async (fields) => { await ctx.update((d) => updateWine(d, wineId, fields, ctx.now())); ctx.back(); },
-    extra: h('section', { class: 'danger-zone stack' }, errors,
-      h('button', { class: 'btn danger', type: 'button', onClick: remove }, 'Supprimer cette fiche')),
   });
 }
 
@@ -165,30 +143,25 @@ export function placementScreen(ctx, { wineId, draft }) {
     const left = total - placed;
     status.textContent = left === 0 ? `${placed} sur ${total} placées` : `${placed} sur ${total} placées : ${left > 0 ? (left === 1 ? 'placez la dernière bouteille' : `placez encore ${left}`) : `retirez ${-left}`}`;
     status.className = `placed${left === 0 ? ' ok' : ''}`;
-    submit.disabled = left !== 0 || lines.some((l) => !l.casier.trim() || l.qty < 1);
+    submit.disabled = left !== 0 || lines.some((l) => l.qty < 1);
     addLine.disabled = lines.length >= Math.min(MAX_LINES, total) || (left <= 0 && lines.every((l) => l.qty < 2));
   }
 
   function draw() {
     fill(box, ...lines.map((line, i) => {
       const listId = `p-casiers-${i}`;
-      const casier = h('input', { type: 'text', id: `p-casier-${i}`, value: line.casier, autocomplete: 'off', list: listId, required: true, placeholder: 'Ex. B2' });
+      const casier = h('input', { type: 'text', id: `p-casier-${i}`, value: line.casier, autocomplete: 'off', list: listId, placeholder: `Ex. B2 (sinon « ${UNSORTED} »)` });
       const datalist = h('datalist', { id: listId });
-      const contents = h('p', { class: 'field-hint', role: 'status' });
-      const showContents = () => {
-        datalist.replaceChildren(...casiersOfCave(ctx.data, line.caveId).map((c) => h('option', { value: c })));
-        const list = line.casier.trim() ? casierContents(ctx.data, line.caveId, line.casier) : [];
-        contents.textContent = list.length ? `Déjà dans ce casier : ${list.map((x) => `${x.qty} × ${x.wine.name}`).join(', ')}.` : (line.casier.trim() ? 'Casier vide ou nouveau.' : '');
-      };
-      casier.addEventListener('input', () => { line.casier = casier.value; showContents(); refreshStatus(); });
+      const showCasiers = () => datalist.replaceChildren(...casiersOfCave(ctx.data, line.caveId).map((c) => h('option', { value: c })));
+      casier.addEventListener('input', () => { line.casier = casier.value; });
       const rangee = h('input', { type: 'text', id: `p-rangee-${i}`, value: line.rangee, autocomplete: 'off', placeholder: 'Facultative' });
       rangee.addEventListener('input', () => { line.rangee = rangee.value; });
       const lineQty = stepper({ value: line.qty, min: 1, max: total, label: `la quantité du casier ${i + 1}`, onChange: (n) => { line.qty = n; refreshStatus(); } });
       const caves = ctx.data.caves.length > 1
-        ? chipGroup({ options: ctx.data.caves.map((c) => ({ value: c.id, label: c.name })), value: line.caveId, label: 'Cave', onChange: (v) => { line.caveId = v; showContents(); } }).element : null;
-      showContents();
+        ? chipGroup({ options: ctx.data.caves.map((c) => ({ value: c.id, label: c.name })), value: line.caveId, label: 'Cave', onChange: (v) => { line.caveId = v; showCasiers(); } }).element : null;
+      showCasiers();
       return h('fieldset', { class: 'card stack' }, h('legend', { class: 'field-label' }, lines.length > 1 ? `Casier ${i + 1}` : 'Où ranger les bouteilles ?'),
-        caves, field('Casier', casier), datalist, contents, field('Rangée', rangee),
+        caves, field('Casier (facultatif)', casier, `Laissez vide pour ranger plus tard : les bouteilles iront dans « ${UNSORTED} ».`), datalist, field('Rangée', rangee),
         h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Bouteilles'), lineQty.element),
         lines.length > 1 ? h('button', { class: 'btn small', type: 'button', onClick: () => { lines[0 === i ? 1 : 0].qty += line.qty; lines = lines.filter((_, j) => j !== i); draw(); } }, 'Retirer ce casier') : null);
     }));

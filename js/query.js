@@ -1,8 +1,8 @@
 // Recherche, filtres, tri et regroupement de la liste des vins (écran « Ma cave »).
 import { wineStock, wineLocations, isOffCellar, lotsOfWine } from './cellar.js';
 import { drinkStatus, averageRating } from './tasting.js';
-import { WINE_TYPES, SPIRIT_KINDS, categoryOf } from './wine.js';
-import { wineIsWithin, regionLabels } from './places.js';
+import { typesFor, categoryOf } from './wine.js';
+import { wineIsWithin, regionLabels, ancestors } from './places.js';
 
 // Tranches de millésimes des statistiques ; un clic sur l'une d'elles ouvre Ma cave avec la plage correspondante.
 export const VINTAGE_BUCKETS = [
@@ -60,11 +60,15 @@ export function buildItems(data, year = new Date().getFullYear()) {
   });
 }
 
+/** Vrai si l'appellation du vin est celle choisie, ou une appellation que celle-ci contient (Saint-Émilion contient Saint-Émilion Grand Cru). */
+const appellationIs = (appellation, chosen) => Boolean(appellation) && (fold(appellation) === chosen || ancestors(appellation).some((a) => fold(a) === chosen));
+
 const some = (selected, test) => selected.length === 0 || selected.some(test);
 
 export function applyFilters(items, f) {
   const words = fold(f.q).split(/\s+/).filter(Boolean);
   const grapesF = f.grapes.map(fold);
+  const appsF = (f.appellations ?? []).map(fold);
   return items.filter((i) => {
     if (f.category && f.category !== 'tous' && i.category !== f.category) return false;
     if (f.scope === 'cave' && i.stock <= 0) return false;
@@ -73,6 +77,7 @@ export function applyFilters(items, f) {
     if (!some(f.types, (t) => i.wine.type === t)) return false;
     if (!some(f.regions, (r) => wineIsWithin(i.wine, r))) return false;
     if (!some(grapesF, (g) => i.wine.grapes.some((x) => fold(x) === g))) return false;
+    if (!some(appsF, (a) => appellationIs(i.wine.appellation, a))) return false;
     if (!vintageMatches(i.wine.vintage, f.vintage)) return false;
     if (!some(f.caves, (c) => i.caveIds.includes(c))) return false;
     if (!some(f.casiers, (c) => i.casiers.includes(c))) return false;
@@ -127,17 +132,38 @@ export function groupItems(items, by = 'region') {
     .map(([label, list]) => ({ key: label, label, items: list, wines: list.length, bottles: list.reduce((n, i) => n + i.stock, 0) }));
 }
 
+// Ce que chaque critère de filtre lit sur un article.
+const FACET_PICKS = {
+  // Sa région, plus les lieux qui la contiennent (et ceux de l'appellation) : « Languedoc » est proposé pour des Corbières.
+  region: (i) => regionLabels(i.wine),
+  grape: (i) => i.wine.grapes,
+  appellation: (i) => [i.wine.appellation],
+  type: (i) => [i.wine.type],
+  casier: (i) => i.casiers,
+};
+
 export function facetValues(items, key) {
-  const pick = {
-    // Sa région, plus les lieux qui la contiennent (et ceux de l'appellation) : « Languedoc » est proposé pour des Corbières.
-    region: (i) => regionLabels(i.wine),
-    grape: (i) => i.wine.grapes,
-    type: (i) => [i.wine.type],
-    casier: (i) => i.casiers,
-  }[key];
-  const set = new Set(items.flatMap(pick).filter(Boolean));
+  const set = new Set(items.flatMap(FACET_PICKS[key]).filter(Boolean));
   const list = key === 'region' ? [...new Map([...set].map((v) => [fold(v), v])).values()] : [...set];
-  return key === 'type' ? [...WINE_TYPES, ...SPIRIT_KINDS].filter((t) => set.has(t)) : list.sort((a, b) => collator.compare(a, b));
+  if (key !== 'type') return list.sort((a, b) => collator.compare(a, b));
+  const known = [...typesFor('vin'), ...typesFor('spiritueux')];
+  return [...known.filter((t) => set.has(t)), ...[...set].filter((t) => !known.includes(t))];
+}
+
+/** Les valeurs d'un critère avec le nombre d'articles de la liste qui l'ont : [{ value, count }], dans l'ordre de facetValues. */
+export function facetCounts(items, key) {
+  const counts = new Map();
+  for (const i of items) {
+    const seen = new Set();
+    for (const v of FACET_PICKS[key](i).filter(Boolean)) {
+      const k = fold(v);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      counts.set(k, { value: counts.get(k)?.value ?? v, count: (counts.get(k)?.count ?? 0) + 1 });
+    }
+  }
+  const byKey = new Map([...counts.values()].map((c) => [fold(c.value), c]));
+  return facetValues(items, key).map((v) => byKey.get(fold(v)) ?? { value: v, count: 0 });
 }
 
 export function queryWines(data, { filters, sort, group = 'region', year } = {}) {
@@ -145,10 +171,10 @@ export function queryWines(data, { filters, sort, group = 'region', year } = {})
   return groupItems(sortItems(applyFilters(items, filters), sort), group);
 }
 
-export const emptyFilters = () => ({ q: '', types: [], regions: [], grapes: [], vintage: emptyVintageFilter(), caves: [], casiers: [], statuses: [], scope: 'cave', category: 'tous' });
+export const emptyFilters = () => ({ q: '', types: [], regions: [], grapes: [], appellations: [], vintage: emptyVintageFilter(), caves: [], casiers: [], statuses: [], scope: 'cave', category: 'tous' });
 
 /** Nombre de critères actifs (hors texte de recherche) : pour le badge du bouton Filtres. */
 export function activeFilterCount(f) {
-  return ['types', 'regions', 'grapes', 'caves', 'casiers', 'statuses'].filter((k) => f[k].length).length
+  return ['types', 'regions', 'grapes', 'appellations', 'caves', 'casiers', 'statuses'].filter((k) => f[k]?.length).length
     + (vintageFilterActive(f.vintage) ? 1 : 0) + (f.scope !== 'cave' ? 1 : 0);
 }

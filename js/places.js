@@ -1,12 +1,9 @@
 // Hiérarchie des lieux (région, appellation) : un lieu peut être contenu dans un autre (Corbières dans Languedoc).
-import { PARENT_REF, REGIONS_REF } from './data/referentiel.js';
+import { currentReferentiel } from './ref-config.js';
 import { fold } from './util.js';
 
-const parents = new Map(Object.entries(PARENT_REF).map(([child, parent]) => [fold(child), parent]));
-const regionNames = new Map(REGIONS_REF.map((r) => [fold(r), r]));
-
 /** Le lieu qui en contient un autre, avec l'orthographe du référentiel ; '' s'il n'y en a pas. */
-export const parentOf = (place) => parents.get(fold(place)) ?? '';
+export const parentOf = (place) => currentReferentiel().parents.get(fold(place)) ?? '';
 
 /** Tous les lieux qui contiennent celui-ci, du plus proche au plus large. */
 export function ancestors(place) {
@@ -34,6 +31,7 @@ export const wineIsWithin = (wine, place) => Boolean(place) && placesOf(wine).ha
 
 /** Région à proposer quand on choisit une appellation : le lieu le plus proche qui est une région du référentiel. */
 export function regionFor(appellation) {
+  const regionNames = currentReferentiel().regionMap;
   if (regionNames.has(fold(appellation))) return '';
   return ancestors(appellation).find((a) => regionNames.has(fold(a))) ?? '';
 }

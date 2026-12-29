@@ -8,16 +8,18 @@ import { homeScreen } from './home.js';
 import { caveScreen, defaultCaveView } from './cave.js';
 import { ficheScreen } from './fiche.js';
 import { outScreen, transferScreen } from './movements.js';
-import { addWineScreen, newWineScreen, editWineScreen, entryScreen, placementScreen, addedScreen } from './entry.js';
+import { addWineScreen, newWineScreen, entryScreen, placementScreen, addedScreen } from './entry.js';
 import { tasteScreen, tastingScreen, offCellarScreen, tastedScreen, notationsScreen } from './taste.js';
 import { exportScreen, photoScreen, cavesScreen, passwordScreen, importScreen } from './tools.js';
-import { wishesScreen, statsScreen, profileScreen, referentielScreen, dishScreen } from './explore.js';
+import { wishesScreen, statsScreen, profileScreen, dishScreen } from './explore.js';
+import { referentielScreen } from './referentiel-screen.js';
 import { createVault, unlockVault, hasVault, VaultError } from '../vault.js';
 import { createAutoLock } from '../autolock.js';
 import { touchSettings } from '../wine.js';
 import { createNavigator } from '../nav.js';
 import { emptyData, loadData } from '../model.js';
 import { restoreBackup, backupAndMark, needsBackupReminder, BackupError } from '../backup.js';
+import { configureReferentiel } from '../ref-config.js';
 
 const ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'touchstart', 'scroll', 'input'];
 const TABS = [['home', 'Accueil', 'home'], ['cave', 'Ma cave', 'cave'], ['notations', 'Mes notations', 'star']];
@@ -29,7 +31,7 @@ const freshView = () => ({
   export: { loved: true, have: true, quantities: false, minRating: 4 },
   stats: { tab: 'repartition', by: 'type', region: null, category: 'tous' },
   profile: { by: 'grape', sort: 'avg', category: 'tous' },
-  ref: { kind: 'grapes', name: null, edit: false },
+  ref: { kind: 'grapes', name: null, sub: null, edit: false, q: '' },
   dish: { dish: null },
 });
 
@@ -53,6 +55,7 @@ export async function startApp(root, { storage, onCreated = () => {}, now = () =
   function lock(notice = '') {
     if (vault) vault.lock();
     vault = null; nav.clear(); session = {}; view = freshView();
+    configureReferentiel(null);
     document.querySelectorAll('dialog').forEach((d) => { d.close(); d.remove(); });
     showUnlock(notice);
   }
@@ -86,6 +89,7 @@ export async function startApp(root, { storage, onCreated = () => {}, now = () =
       const run = writes.then(async () => {
         const next = fn(vault.data);
         await save(next);
+        configureReferentiel(next.settings); // types, pays, régions et parentés corrigés par l'utilisateur
         return next;
       });
       writes = run.catch(() => {});
@@ -112,7 +116,7 @@ export async function startApp(root, { storage, onCreated = () => {}, now = () =
 
   const ROUTES = {
     home: homeScreen, cave: caveScreen, notations: notationsScreen,
-    fiche: ficheScreen, editwine: editWineScreen, out: outScreen, transfer: transferScreen,
+    fiche: ficheScreen, editwine: (c, p) => ficheScreen(c, { ...p, edit: true }), out: outScreen, transfer: transferScreen,
     addwine: addWineScreen, newwine: newWineScreen, entry: entryScreen, placement: placementScreen, added: addedScreen,
     taste: tasteScreen, tasting: tastingScreen, 'tasting-off': offCellarScreen, tasted: tastedScreen,
     export: exportScreen, photo: photoScreen, caves: cavesScreen, password: passwordScreen, import: importScreen,
@@ -155,6 +159,7 @@ export async function startApp(root, { storage, onCreated = () => {}, now = () =
   function opened(v) {
     if (vault && vault !== v) vault.lock();
     vault = v;
+    configureReferentiel(v.data.settings);
     session = {}; view = freshView();
     autoLock.touch();
     ctx.tab('home');

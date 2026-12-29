@@ -1,15 +1,16 @@
 // Fiche vin : modèle, validation et opérations pures (jamais de modification en place).
-export const WINE_TYPES = [
-  'rouge', 'rouge muté', 'blanc sec', 'blanc moelleux', 'blanc muté', 'blanc effervescent',
-  'rosé', 'rosé moelleux', 'rosé effervescent',
-];
+import { BASE_WINE_TYPES, BASE_SPIRIT_KINDS } from './data/referentiel.js';
+import { currentReferentiel } from './ref-config.js';
+
+/** Types d'origine (les listes en vigueur, avec les ajouts de l'utilisateur, sont données par typesFor). */
+export const WINE_TYPES = BASE_WINE_TYPES;
 
 export const CATEGORIES = ['vin', 'spiritueux'];
-export const SPIRIT_KINDS = ['gin', 'whisky', 'rhum', 'cognac et armagnac', 'calvados', 'vodka', 'tequila et mezcal', 'liqueur', 'autre spiritueux'];
+export const SPIRIT_KINDS = BASE_SPIRIT_KINDS;
 
 /** Un vin enregistré avant l'arrivée des catégories (sans champ) est un vin. */
 export const categoryOf = (w) => (w?.category === 'spiritueux' ? 'spiritueux' : 'vin');
-export const typesFor = (category) => (category === 'spiritueux' ? SPIRIT_KINDS : WINE_TYPES);
+export const typesFor = (category) => (category === 'spiritueux' ? currentReferentiel().spiritKinds : currentReferentiel().wineTypes);
 /** Millésime affiché : « NM » pour un vin sans année ; rien pour un spiritueux sans année. */
 export const vintageText = (w) => (w.vintage != null ? String(w.vintage) : categoryOf(w) === 'vin' ? 'NM' : '');
 

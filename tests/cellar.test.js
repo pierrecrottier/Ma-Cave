@@ -4,7 +4,7 @@ import { emptyData, validateData } from '../js/model.js';
 import { newWine, addWine } from '../js/wine.js';
 import {
   addCave, renameCave, deleteCave, addEntry, wineStock, placementStock, caveStock, wineLocations,
-  removeBottles, cancelMovement, transfer, isOffCellar, lotsOfWine, movementsOfWine, MOVEMENT_REASONS,
+  removeBottles, cancelMovement, transfer, isOffCellar, lotsOfWine, movementsOfWine, MOVEMENT_REASONS, UNSORTED, updateLot,
 } from '../js/cellar.js';
 
 function base() {
@@ -78,7 +78,6 @@ test('entrée : validations (quantité, origine, vin, cave, casier, total répar
   assert.throws(() => addEntry(d, entry(w, cave, { origin: 'troc' }), 2));
   assert.throws(() => addEntry(d, entry({ id: 'inconnu' }, cave), 2));
   assert.throws(() => addEntry(d, entry(w, cave, { placements: [{ caveId: 'x', casier: 'A', qty: 6 }] }), 2));
-  assert.throws(() => addEntry(d, entry(w, cave, { placements: [{ caveId: cave, casier: '  ', qty: 6 }] }), 2));
   assert.throws(() => addEntry(d, entry(w, cave, { placements: [{ caveId: cave, casier: 'A', qty: 5 }] }), 2), /réparti|total/i);
 });
 
@@ -207,4 +206,38 @@ test('deleteCave : une cave qui a servi n\'est jamais supprimée (le stock ne ch
   assert.equal(caveStock(d, cave), 0);
   assert.throws(() => deleteCave(d, cave, 4), /a servi/);
   assert.equal(wineStock(d, w.id), total);
+});
+
+test('casier facultatif : sans casier, les bouteilles vont dans « À ranger »', () => {
+  const { d, w, cave } = base();
+  for (const casier of ['', '   ', undefined]) {
+    const d2 = addEntry(d, entry(w, cave, { placements: [{ caveId: cave, casier, qty: 6 }] }), 2);
+    assert.deepEqual(wineLocations(d2, w.id).map((l) => [l.casier, l.qty]), [[UNSORTED, 6]]);
+  }
+  assert.equal(UNSORTED, 'À ranger');
+  // Plusieurs lignes sans casier se regroupent dans « À ranger ».
+  const d3 = addEntry(d, entry(w, cave, { placements: [{ caveId: cave, casier: '', qty: 2 }, { caveId: cave, casier: ' ', qty: 4 }] }), 2);
+  assert.deepEqual(wineLocations(d3, w.id).map((l) => [l.casier, l.qty]), [[UNSORTED, 6]]);
+});
+
+test('modifier une entrée : prix, devise, lieu, dates ; le stock et la contenance ne bougent pas', () => {
+  const { d, w, cave } = base();
+  const d1 = addEntry(d, entry(w, cave), 2);
+  const lot = d1.lots[0];
+  const d2 = updateLot(d1, lot.id, { date: '2026-12-20', price: '21,5'.replace(',', '.'), currency: 'CHF', place: ' Cave du coin ', boughtOn: '2026-12-19' }, 5);
+  const l2 = d2.lots[0];
+  assert.deepEqual([l2.date, l2.price, l2.currency, l2.place, l2.boughtOn], ['2026-12-20', 21.5, 'CHF', 'Cave du coin', '2026-12-19']);
+  assert.deepEqual([l2.qty, l2.size, l2.origin], [lot.qty, lot.size, lot.origin]);
+  assert.equal(wineStock(d2, w.id), wineStock(d1, w.id));
+  assert.equal(d1.lots[0].price, lot.price, 'l’original n’est pas modifié');
+  assert.equal(updateLot(d1, lot.id, { price: '' }, 5).lots[0].price, null, 'prix vidé : non renseigné');
+  assert.ok(d2.settings.lastChangeAt >= 5);
+  assert.throws(() => updateLot(d1, 'inconnu', {}, 5), /introuvable/i);
+  assert.throws(() => updateLot(d1, lot.id, { price: -3 }, 5), /prix/i);
+  assert.throws(() => updateLot(d1, lot.id, { price: 'abc' }, 5), /prix/i);
+  assert.throws(() => updateLot(d1, lot.id, { currency: 'XXX' }, 5), /devise/i);
+  // Une entrée offerte garde « offert par » et n'a pas de lieu d'achat.
+  const d3 = addEntry(d, entry(w, cave, { origin: 'offert', price: null, place: '', boughtOn: '', offeredBy: 'Camille' }), 2);
+  const l3 = updateLot(d3, d3.lots[0].id, { offeredBy: ' Léa ', place: 'ignoré', boughtOn: '2026-01-01' }, 5).lots[0];
+  assert.deepEqual([l3.offeredBy, l3.place, l3.boughtOn], ['Léa', '', '']);
 });

@@ -1,15 +1,13 @@
-// Explorer : envies (D1), statistiques et carte (D2), profil de goût (D3), référentiel (D4), du plat au vin (D5).
-import { h, fill } from './dom.js';
-import { icon } from './icons.js';
+// Explorer : envies (D1), statistiques et carte (D2), profil de goût (D3), du plat au vin (D5). Le référentiel (D4) est dans referentiel-screen.js.
+import { h } from './dom.js';
 import { topbar, field, chipGroup, guarded, footer, section, confirmDialog, tabs, bar, pill, wineRow, emptyState } from './widgets.js';
 import { addWish, deleteWish } from '../wishes.js';
 import { totals, stockBy, stockByCave, regionTiles, foreignTiles, winesInRegion, unmappedBottles, tasteProfile, scopeCategory, heatLevel } from '../stats.js';
 import { CATEGORY_TABS } from './cave.js';
-import { listRef, correctRef, resetRef } from '../referentiel.js';
 import { suggestForDish } from '../plat.js';
 import { DISHES } from '../data/referentiel.js';
-import { buildItems, emptyFilters, VINTAGE_BUCKETS, vintageFilter } from '../query.js';
-import { formatRating, fold } from '../util.js';
+import { emptyFilters, VINTAGE_BUCKETS, vintageFilter } from '../query.js';
+import { formatRating } from '../util.js';
 
 const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
 const dishLabel = (id) => DISHES.find((d) => d.id === id)?.label ?? id;
@@ -98,6 +96,7 @@ function filtersForGroup(by, label) {
   const f = emptyFilters();
   if (by === 'grape') f.grapes = [label];
   else if (by === 'region') f.regions = [label];
+  else if (by === 'appellation') f.appellations = [label];
   else if (by === 'type') f.types = [label.toLowerCase()];
   else if (by === 'vintage') f.vintage = vintageFilter(VINTAGE_BUCKETS.find((b) => b.label === label).id);
   else f.q = label;
@@ -124,73 +123,9 @@ export function profileScreen(ctx) {
       : emptyState('Aucune note pour l’instant.', 'Notez un vin pour construire votre profil.'),
     section(NEVER_TITLE[v.by], p.never.length
       ? h('div', { class: 'chips' }, p.never.map((g) => (v.by === 'grape'
-        ? h('button', { class: 'chip', type: 'button', onClick: () => { ctx.view.ref = { kind: 'grapes', name: g, edit: false }; ctx.go('referentiel'); } }, g)
+        ? h('button', { class: 'chip', type: 'button', onClick: () => { ctx.view.ref = { kind: 'grapes', name: g, sub: null, edit: false, q: '' }; ctx.go('referentiel'); } }, g)
         : h('span', { class: 'chip static' }, g))))
       : h('p', { class: 'muted' }, v.by === 'vintage' ? 'Tous les groupes ont au moins un vin noté.' : 'Tout ce que vous avez en cave a déjà été noté.')),
-    footer());
-}
-
-// ---------- D4 : référentiel ----------
-
-export function referentielScreen(ctx) {
-  const v = ctx.view.ref;
-  const redraw = () => ctx.replace('referentiel');
-  const list = listRef(ctx.data, v.kind);
-  const items = buildItems(ctx.data, ctx.year);
-
-  if (!v.name) {
-    const row = (e) => h('li', {}, h('button', { class: 'row', type: 'button', onClick: () => { v.name = e.name; v.edit = false; redraw(); } },
-      h('span', { class: 'row-main' }, h('span', { class: 'row-title' }, e.name)), e.corrected ? h('span', { class: 'tag' }, 'Corrigé') : icon('chevron')));
-    const q = h('input', { type: 'search', value: v.q ?? '', placeholder: v.kind === 'grapes' ? 'Chercher un cépage…' : 'Chercher une appellation…', 'aria-label': 'Chercher dans le référentiel', autocomplete: 'off' });
-    const ul = h('ul', { class: 'plain' });
-    const count = h('p', { class: 'muted', role: 'status' });
-    const draw = () => {
-      v.q = q.value;
-      const t = fold(q.value);
-      const rows = list.filter((e) => !t || fold(e.name).includes(t));
-      count.textContent = t ? `${rows.length} sur ${list.length}` : `${list.length} ${v.kind === 'grapes' ? 'cépages' : 'appellations'}`;
-      fill(ul, ...(rows.length ? rows.map(row) : [h('li', { class: 'muted' }, 'Aucun résultat.')]));
-    };
-    q.addEventListener('input', draw);
-    draw();
-    return h('main', { class: 'screen' }, topbar('Référentiel', { onBack: ctx.back }),
-      tabs([{ value: 'grapes', label: 'Cépages' }, { value: 'appellations', label: 'Appellations' }], v.kind, (k) => { v.kind = k; v.q = ''; redraw(); }),
-      h('label', { class: 'searchbox' }, icon('search'), q), count, ul,
-      h('p', { class: 'field-hint' }, 'Valeurs préparées pour cette appli, à relire : corrigeables, gardées chiffrées avec la cave. Les cépages sont ceux de la liste commune, celle des fiches et du profil de goût.'),
-      footer());
-  }
-
-  const cur = list.find((e) => e.name === v.name) ?? { name: v.name, profile: '', pairings: [], corrected: false };
-  const mine = items.filter((i) => i.stock > 0 && (v.kind === 'grapes' ? i.wine.grapes.includes(cur.name) : i.wine.appellation === cur.name));
-  const errors = h('p', { class: 'error', role: 'alert' });
-  const close = () => { v.name = null; v.edit = false; redraw(); };
-
-  if (v.edit) {
-    const profile = h('textarea', { rows: '4', id: 'ref-profile' }, cur.profile);
-    const dishes = chipGroup({ options: DISHES.map((d) => ({ value: d.id, label: d.label })), value: cur.pairings, multi: true, label: 'Accords' });
-    return h('main', { class: 'screen' }, topbar('Corriger ces valeurs', { onBack: () => { v.edit = false; redraw(); } }),
-      h('h2', { class: 'fiche-name' }, cur.name),
-      h('div', { class: 'stack' }, field(v.kind === 'grapes' ? 'Profil du cépage' : 'Profil de l’appellation', profile),
-        h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Accords'), dishes.element), errors,
-        h('button', { class: 'btn primary', type: 'button', onClick: () => guarded(errors, async () => {
-          await ctx.update((d) => correctRef(d, v.kind, cur.name, { profile: profile.value, pairings: dishes.get() }, ctx.now()));
-          v.edit = false; redraw();
-        }) }, 'Enregistrer'),
-        h('button', { class: 'btn', type: 'button', onClick: () => { v.edit = false; redraw(); } }, 'Annuler'),
-        cur.corrected ? h('button', { class: 'btn link', type: 'button', onClick: () => guarded(errors, async () => {
-          await ctx.update((d) => resetRef(d, v.kind, cur.name, ctx.now())); v.edit = false; redraw();
-        }) }, 'Revenir à la valeur d’origine') : null),
-      footer());
-  }
-
-  return h('main', { class: 'screen' }, topbar('Référentiel', { onBack: close }),
-    h('h2', { class: 'fiche-name' }, cur.name, cur.corrected ? h('span', { class: 'tag' }, 'Corrigé') : null),
-    section(v.kind === 'grapes' ? 'Profil du cépage' : 'Profil de l’appellation', h('p', {}, cur.profile || 'Pas encore de description : touchez « Corriger » pour en ajouter une.')),
-    section('Accords', cur.pairings.length ? h('div', { class: 'chips' }, cur.pairings.map((d) => h('span', { class: 'chip static' }, dishLabel(d)))) : h('p', { class: 'muted' }, 'Aucun accord renseigné.')),
-    section('Dans votre cave', mine.length
-      ? [h('p', {}, `${plural(mine.reduce((n, i) => n + i.stock, 0), 'bouteille')} · ${plural(mine.length, 'vin')}`), h('div', { class: 'list' }, mine.map((i) => wineRow(i, { onOpen: (id) => ctx.go('fiche', { wineId: id }) })))]
-      : h('p', { class: 'muted' }, 'Aucune bouteille pour l’instant.')),
-    h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onClick: () => { v.edit = true; redraw(); } }, icon('edit'), 'Corriger ces valeurs')),
     footer());
 }
 

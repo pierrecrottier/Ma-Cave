@@ -3,9 +3,10 @@ import { h, fill } from './dom.js';
 import { icon } from './icons.js';
 import { openSheet, chipGroup, wineRow, emptyState, topbar, tabs } from './widgets.js';
 import {
-  buildItems, applyFilters, sortItems, groupItems, facetValues, typeLabel, emptyFilters, activeFilterCount, vintageSpan, vintageFilterActive, emptyVintageFilter,
+  buildItems, applyFilters, sortItems, groupItems, facetCounts, typeLabel, emptyFilters, activeFilterCount, vintageSpan, vintageFilterActive, emptyVintageFilter,
 } from '../query.js';
 import { STATUS_LABELS } from '../tasting.js';
+import { fold } from '../util.js';
 
 export const DEFAULT_SORT = { key: 'appellation', dir: 'asc' };
 export const CATEGORY_TABS = [{ value: 'tous', label: 'Tous' }, { value: 'vin', label: 'Vins' }, { value: 'spiritueux', label: 'Spiritueux' }];
@@ -84,41 +85,89 @@ function vintageField(draft, items, refresh) {
   };
 }
 
+// Au-delà de ce nombre de valeurs, un critère n'est pas déroulé : une ligne résumée ouvre une liste avec recherche et compteurs.
+const INLINE_MAX = 8;
+
+const summary = (labels) => (labels.length === 0 ? 'Tous' : labels.length <= 2 ? labels.join(', ') : `${labels.slice(0, 2).join(', ')} +${labels.length - 2}`);
+
 function filterSheet(ctx, view, items, done) {
-  const draft = { ...JSON.parse(JSON.stringify(view.filters)), scope: 'cave' }; // Ma cave ne liste que les produits en stock
+  const draft = { ...emptyFilters(), ...JSON.parse(JSON.stringify(view.filters)), scope: 'cave' }; // Ma cave ne liste que les produits en stock
   const caveOptions = ctx.data.caves.map((c) => ({ value: c.id, label: c.name }));
-  const groups = {};
   const count = h('span', {});
   const refresh = () => { const n = applyFilters(items, draft).length; count.textContent = `Voir ${n} ${unit(draft.category, n)}`; };
   const spirits = draft.category === 'spiritueux';
-  const make = (key, options, label, multi = true) => {
-    const g = chipGroup({ options, value: draft[key], multi, label, onChange: (v) => { draft[key] = v; refresh(); } });
-    groups[key] = g;
+  const vintage = vintageField(draft, items, () => refresh());
+  const host = h('div', { class: 'stack' });
+
+  // Petit critère : les pastilles directement. Grand critère : une ligne résumée qui ouvre la liste.
+  const criterion = (key, facet, label, fmt = (v) => v) => {
+    const entries = facetCounts(items, facet);
+    if (!entries.length) return null;
+    if (entries.length <= INLINE_MAX) {
+      const g = chipGroup({ options: entries.map((e) => ({ value: e.value, label: fmt(e.value) })), value: draft[key], multi: true, label, onChange: (v) => { draft[key] = v; refresh(); } });
+      return h('div', { class: 'field' }, h('span', { class: 'field-label' }, label), g.element);
+    }
+    const chosen = draft[key].map((v) => fmt(v));
+    return h('button', { class: `row filter-row${chosen.length ? ' on' : ''}`, type: 'button', 'aria-label': `${label} : ${summary(chosen)}`, onClick: () => showPicker(key, entries, label, fmt) },
+      h('span', { class: 'row-main' }, h('span', { class: 'row-title' }, label), h('span', { class: 'row-sub' }, summary(chosen))),
+      chosen.length ? h('span', { class: 'count-pill' }, String(chosen.length)) : null, icon('chevron'));
+  };
+  const small = (key, options, label) => {
+    const g = chipGroup({ options, value: draft[key], multi: true, label, onChange: (v) => { draft[key] = v; refresh(); } });
     return h('div', { class: 'field' }, h('span', { class: 'field-label' }, label), g.element);
   };
-  const opts = (values, fmt = (v) => v) => values.map((v) => ({ value: v, label: fmt(v) }));
-  const vintage = vintageField(draft, items, () => refresh());
-  const body = (close) => {
-    const sections = [
-      make('types', opts(facetValues(items, 'type'), typeLabel), 'Type'),
-      make('regions', opts(facetValues(items, 'region')), 'Région'),
-      spirits ? null : make('grapes', opts(facetValues(items, 'grape')), 'Cépage'),
-      vintage.element,
-      ctx.data.caves.length > 1 ? make('caves', caveOptions, 'Cave') : null,
-      make('casiers', opts(facetValues(items, 'casier')), 'Casier'),
-      spirits ? null : make('statuses', Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label })), 'Période de dégustation'),
-    ];
-    refresh();
-    return h('div', { class: 'stack' }, sections,
+
+  function showPicker(key, entries, label, fmt) {
+    const search = h('input', { type: 'search', placeholder: `Chercher dans ${label.toLowerCase()}`, 'aria-label': `Chercher dans ${label.toLowerCase()}`, autocomplete: 'off', 'data-autofocus': true });
+    const list = h('div', { class: 'pick-list' });
+    const picked = () => new Set(draft[key].map(fold));
+    const drawList = () => {
+      const words = fold(search.value).split(/\s+/).filter(Boolean);
+      const on = picked();
+      const shown = entries.filter((e) => words.every((w) => fold(fmt(e.value)).includes(w)))
+        .sort((a, b) => (on.has(fold(b.value)) - on.has(fold(a.value))) || 0); // les choisis d'abord, l'ordre alphabétique est gardé
+      fill(list, ...(shown.length ? shown.map((e) => {
+        const box = h('input', { type: 'checkbox', checked: on.has(fold(e.value)) });
+        box.addEventListener('change', () => {
+          draft[key] = box.checked ? [...draft[key], e.value] : draft[key].filter((v) => fold(v) !== fold(e.value));
+          refresh(); drawHead();
+        });
+        return h('label', { class: 'check pick-row' }, box, h('span', { class: 'pick-name' }, fmt(e.value)), h('span', { class: 'muted' }, String(e.count)));
+      }) : [h('p', { class: 'muted' }, 'Aucun résultat.')]));
+    };
+    const head = h('p', { class: 'muted', role: 'status' });
+    const drawHead = () => { head.textContent = draft[key].length ? `${draft[key].length} choisi${draft[key].length > 1 ? 's' : ''}` : 'Aucun choix : tout est affiché.'; };
+    search.addEventListener('input', drawList);
+    drawHead(); drawList();
+    fill(host,
+      h('div', { class: 'pick-top' },
+        h('button', { class: 'btn small', type: 'button', onClick: showMain }, '‹ Filtres'),
+        h('strong', {}, label)),
+      h('label', { class: 'searchbox' }, icon('search'), search), head, list,
       h('div', { class: 'sticky-actions' },
-        h('button', { class: 'btn', type: 'button', onClick: () => {
-          Object.assign(draft, { ...emptyFilters(), q: draft.q, category: draft.category });
-          for (const [key, g] of Object.entries(groups)) g.set([]);
-          vintage.reset();
-          refresh();
-        } }, 'Réinitialiser'),
-        h('button', { class: 'btn primary', type: 'button', onClick: () => close(draft) }, count)));
-  };
+        h('button', { class: 'btn', type: 'button', onClick: () => { draft[key] = []; drawHead(); drawList(); refresh(); } }, 'Tout effacer'),
+        h('button', { class: 'btn primary', type: 'button', onClick: showMain }, 'Terminé')));
+    search.focus();
+  }
+
+  function showMain() {
+    refresh();
+    fill(host,
+      criterion('types', 'type', 'Type', typeLabel),
+      criterion('regions', 'region', 'Région'),
+      criterion('appellations', 'appellation', 'Appellation'),
+      spirits ? null : criterion('grapes', 'grape', 'Cépage'),
+      vintage.element,
+      ctx.data.caves.length > 1 ? small('caves', caveOptions, 'Cave') : null,
+      criterion('casiers', 'casier', 'Casier'),
+      spirits ? null : small('statuses', Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label })), 'Période de dégustation'),
+      h('div', { class: 'sticky-actions' },
+        // Réinitialiser applique tout de suite : pas besoin d'appuyer ensuite sur « Voir ».
+        h('button', { class: 'btn', type: 'button', onClick: () => closeSheet({ ...emptyFilters(), q: draft.q, category: draft.category }) }, 'Réinitialiser'),
+        h('button', { class: 'btn primary', type: 'button', onClick: () => closeSheet(draft) }, count)));
+  }
+  let closeSheet = () => {};
+  const body = (close) => { closeSheet = close; showMain(); return host; };
   openSheet('Filtres', body).then((result) => { if (result) { view.filters = result; done(); } });
 }
 

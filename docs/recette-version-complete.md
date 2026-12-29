@@ -1,6 +1,6 @@
-# Recette de la version complète (0.3.21)
+# Recette de la version complète (0.3.22)
 
-À faire sur l'ordinateur avec des données fictives (`node tools/serve.mjs`, puis http://localhost:8080). Pour repartir de zéro : F12, onglet Application, « Effacer les données du site ». La version affichée en bas de l'accueil doit être 0.3.21.
+À faire sur l'ordinateur avec des données fictives (`node tools/serve.mjs`, puis http://localhost:8080). Pour repartir de zéro : F12, onglet Application, « Effacer les données du site ». La version affichée en bas de l'accueil doit être 0.3.22.
 
 Pour tester sur la taille d'un téléphone : F12, puis l'icône « appareil mobile ». Essayer 375 × 667 (iPhone SE) et 360 × 740 (Android).
 
@@ -34,6 +34,17 @@ Pour tester sur la taille d'un téléphone : F12, puis l'icône « appareil mobi
 - [ ] Nouvelle notation (bouton de l'accueil) : un vin de la cave (avec sortie d'une bouteille) et un produit hors cave. Modifier et supprimer une note.
 - [ ] **Supprimer une fiche** (Modifier la fiche, tout en bas) : la fenêtre annonce ce qui sera effacé (bouteilles, notes, historique) ; « Annuler » ne change rien ; « Supprimer la fiche » retire le vin de Ma cave.
 
+## Modifications de la version 0.3.22
+
+- [ ] **Fiche modifiable sur place** : bouton « Modifier » dans le bloc Informations (et le crayon en haut). Les champs s'ouvrent dans la fiche, « Enregistrer » ou « Annuler » reviennent à la fiche. « Supprimer cette fiche » est tout en bas du formulaire.
+- [ ] **Corriger une entrée** : bouton « Modifier » sur chaque ligne de l'historique des entrées (date, prix et devise, lieu et date d'achat, ou « offert par »). Le stock ne change pas.
+- [ ] **Quantité saisissable** : dans Nouvelle entrée, Rangement, Sortir et Transférer, on peut taper le nombre au clavier en plus de − et +. Un nombre trop grand est ramené au maximum.
+- [ ] **Spiritueux sans millésime** : la case « Sans millésime » est proposée aussi pour un spiritueux.
+- [ ] **Nouvelle notation** : deux choix, « De ma cave » (une barre de recherche apparaît ; aucune liste tant que rien n'est tapé) et « Hors cave ».
+- [ ] **Casier facultatif** : on peut enregistrer une entrée sans casier ; les bouteilles vont dans « À ranger ». La liste des vins déjà présents dans le casier n'apparaît plus.
+- [ ] **Filtres** : Type, Région, Appellation, Cépage, Casier… : un critère de plus de 8 valeurs est une ligne résumée (« Cépage · Tous ») qui ouvre une liste avec recherche, cases à cocher et nombre de vins. « Réinitialiser » applique tout de suite et ferme la feuille. Le filtre Appellation inclut les appellations contenues (Saint-Émilion → Saint-Émilion Grand Cru).
+- [ ] **Référentiel modifiable** (Accueil, Référentiel) : cinq onglets Cépages, Appellations, Lieux (pays, régions, sous-régions rangés par pays), Types de vin, Spiritueux. Ajouter, Renommer (les fiches suivent), Supprimer. Un élément utilisé par des fiches ne se supprime pas : le renommer avec le nom d'un autre les fusionne. Changer le pays d'une région, le lieu qui contient une région ou une appellation (les boucles sont refusées). Les ajouts apparaissent dans les fiches, les filtres et la carte.
+
 ## Navigation
 
 - [ ] **Bouton Retour du téléphone ou du navigateur** : depuis une fiche puis un formulaire, chaque appui remonte d'un écran. Une feuille ouverte (Filtres, Trier) se ferme sans changer d'écran. À l'accueil, il ne se passe rien.
@@ -43,7 +54,7 @@ Pour tester sur la taille d'un téléphone : F12, puis l'icône « appareil mobi
 
 - [ ] Accueil : tuiles Mes envies, Mes goûts, Stats et carte, Du plat au vin ; fenêtre « Pensez à sauvegarder » après 7 jours de modifications non sauvegardées.
 - [ ] Mes envies, Stats et carte (la carte suit le référentiel ; « Hors de France » en dessous), Mes goûts (clic vers Ma cave), Du plat au vin.
-- [ ] Réglages : Mes caves, Référentiel (recherche, correction et retour à l'origine), Importer un fichier CSV, Sauvegarde et restauration, Changer le mot de passe.
+- [ ] Réglages : Mes caves, Référentiel (voir la section dédiée plus bas), Importer un fichier CSV, Sauvegarde et restauration, Changer le mot de passe.
 - [ ] Export pour l'IA : le texte ne contient ni prix, ni cave, ni casier, ni adresse, ni lieu d'achat, ni donateur.
 - [ ] Mes caves : ajouter, renommer, supprimer une cave vide.
 

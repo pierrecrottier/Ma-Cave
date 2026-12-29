@@ -281,6 +281,28 @@ export const REGIONS_REF = [
   'Moselle allemande', 'Rheingau', 'Tokaj', 'Napa Valley', 'Barossa Valley', 'Marlborough', 'Mendoza',
 ];
 
+// Types de vins et genres de spiritueux d'origine : l'utilisateur peut en ajouter, renommer ou retirer.
+export const BASE_WINE_TYPES = [
+  'rouge', 'rouge muté', 'blanc sec', 'blanc moelleux', 'blanc muté', 'blanc effervescent',
+  'rosé', 'rosé moelleux', 'rosé effervescent',
+];
+export const BASE_SPIRIT_KINDS = ['gin', 'whisky', 'rhum', 'cognac et armagnac', 'calvados', 'vodka', 'tequila et mezcal', 'liqueur', 'autre spiritueux'];
+
+// Pays de chacune des régions d'origine (une région peut être corrigée dans l'appli).
+const IN = (country, ...regions) => regions.map((r) => [r, country]);
+export const REGION_COUNTRY = Object.fromEntries([
+  ...IN('France', 'Alsace', 'Beaujolais', 'Bordeaux', 'Bourgogne', 'Champagne', 'Corse', 'Jura', 'Languedoc', 'Loire', 'Médoc', 'Provence', 'Roussillon', 'Savoie', 'Sud-Ouest', 'Vallée du Rhône'),
+  ...IN('Italie', 'Piémont', 'Toscane', 'Vénétie', 'Sicile'),
+  ...IN('Espagne', 'Rioja', 'Ribera del Duero', 'Priorat', 'Rías Baixas'),
+  ...IN('Portugal', 'Douro'),
+  ...IN('Allemagne', 'Moselle allemande', 'Rheingau'),
+  ...IN('Hongrie', 'Tokaj'),
+  ...IN('États-Unis', 'Napa Valley'),
+  ...IN('Australie', 'Barossa Valley'),
+  ...IN('Nouvelle-Zélande', 'Marlborough'),
+  ...IN('Argentine', 'Mendoza'),
+]);
+
 export const COUNTRIES_REF = [
   'France', 'Italie', 'Espagne', 'Portugal', 'Allemagne', 'Suisse', 'Autriche', 'Hongrie', 'Grèce', 'Liban',
   'États-Unis', 'Argentine', 'Chili', 'Australie', 'Nouvelle-Zélande', 'Afrique du Sud',

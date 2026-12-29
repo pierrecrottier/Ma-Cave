@@ -108,7 +108,7 @@
 .steps li { flex: 1; text-align: center; padding: 6px 4px; border-bottom: 3px solid var(--line); }
 .steps li.on { color: var(--acc); border-bottom-color: var(--acc); font-weight: 600; }
 .stepper { display: inline-flex; align-items: center; gap: 16px; }
-.stepper-value { font-family: var(--serif); font-size: 28px; min-width: 40px; text-align: center; }
+.stepper-value { font-family: var(--serif); font-size: 28px; width: 76px; min-height: 48px; text-align: center; border: 1.5px solid var(--line); border-radius: var(--r-card); background: #fff; color: inherit; padding: 0 4px; }
 .rating { display: flex; flex-direction: column; gap: 4px; }
 .rating-text { font-family: var(--serif); font-size: 22px; }
 .placed { font-weight: 600; color: var(--err); margin: 0; }
@@ -403,3 +403,23 @@ dialog.sheet.center .sheet-body { padding: 24px 20px 12px; max-height: none; }
 
 /* Période de dégustation : « De » et « À » en texte normal, seul le titre du bloc reste en gras. */
 .drink-period .field-label { font-weight: 400; }
+
+/* Filtres : lignes résumées et liste de choix avec recherche */
+.filter-row.on { border-color: var(--acc); }
+.filter-row .count-pill { margin-right: 8px; }
+.pick-top { display: flex; align-items: center; gap: 12px; }
+.pick-list { display: flex; flex-direction: column; }
+.pick-row { display: flex; align-items: center; gap: 12px; min-height: 48px; border-bottom: 1px solid var(--line); }
+.pick-row .pick-name { flex: 1; }
+
+/* Nouvelle notation : deux grands choix */
+.choice-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+.choice { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 16px; min-height: 120px; background: #fff; border: 1.5px solid var(--line); border-radius: var(--r-card); text-align: left; color: var(--ink); }
+.choice svg { width: 28px; height: 28px; color: var(--acc); }
+.choice.on { border-color: var(--acc); }
+
+/* Référentiel : lieux rangés par pays puis par région */
+.plain .depth-1 > .row { padding-left: 24px; }
+.plain .depth-2 > .row { padding-left: 40px; }
+.plain .depth-3 > .row { padding-left: 56px; }
+.group-note { padding: 12px 4px 4px; font-size: 13px; }

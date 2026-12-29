@@ -61,19 +61,29 @@ export function filePicker({ id, accept, label = 'Choisir un fichier' }) {
   return { input, element: h('div', { class: 'file-picker' }, input, button, name) };
 }
 
-/** Quantité avec boutons − et +. */
+/** Quantité avec boutons − et +, et saisie au clavier du nombre. */
 export function stepper({ value, min = 1, max = 999, label, onChange = () => {} }) {
   let n = value;
-  const out = h('output', { class: 'stepper-value', 'aria-live': 'polite' });
+  const out = h('input', { class: 'stepper-value', type: 'text', inputmode: 'numeric', pattern: '[0-9]*', autocomplete: 'off', 'aria-label': `Saisir ${label}` });
   const minus = h('button', { class: 'icon-btn round', type: 'button', 'aria-label': `Diminuer ${label}`, onClick: () => set(n - 1) }, '−');
   const plus = h('button', { class: 'icon-btn round', type: 'button', 'aria-label': `Augmenter ${label}`, onClick: () => set(n + 1) }, '+');
+  const buttons = () => { minus.disabled = n <= min; plus.disabled = n >= max; };
   function set(v, notify = true) {
     n = Math.max(min, Math.min(max, v));
-    out.textContent = String(n);
-    minus.disabled = n <= min;
-    plus.disabled = n >= max;
+    out.value = String(n);
+    buttons();
     if (notify) onChange(n);
   }
+  // En tapant, le nombre est pris en compte dès qu'il est valide ; un champ vidé attend la suite de la saisie.
+  out.addEventListener('input', () => {
+    const digits = out.value.replace(/\D/g, '');
+    if (digits === '') return;
+    const typed = Number(digits);
+    if (typed < min) { n = min; buttons(); return; } // « 0 » en cours de frappe : le minimum, sans réécrire le champ
+    set(typed);
+  });
+  out.addEventListener('change', () => set(n, false));
+  out.addEventListener('blur', () => set(n, false));
   set(value, false);
   return { element: h('div', { class: 'stepper' }, minus, out, plus), get: () => n, setMax(m) { max = m; set(n); } };
 }

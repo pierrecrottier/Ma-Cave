@@ -12,30 +12,42 @@ import { localDay, formatDay, casierLabel } from '../util.js';
 
 const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
 
-/** A1 : quel vin avez-vous dégusté ? */
+/** A1 : d'où vient ce que vous avez dégusté ? De ma cave (on cherche la fiche) ou hors cave (nouvelle fiche). */
 export function tasteScreen(ctx) {
   const items = sortItems(buildItems(ctx.data, ctx.year), { key: 'name', dir: 'asc' });
-  const q = h('input', { type: 'search', placeholder: 'Chercher dans ma cave', 'aria-label': 'Chercher dans ma cave', autocomplete: 'off' });
-  const list = h('div', {});
   const open = (id) => ctx.go('tasting', { wineId: id });
+  const q = h('input', { type: 'search', placeholder: 'Nom, appellation ou producteur', 'aria-label': 'Chercher la fiche dans ma cave', autocomplete: 'off' });
+  const list = h('div', {});
+  const search = h('div', { class: 'stack' },
+    h('label', { class: 'searchbox' }, icon('search'), q), list);
   function draw() {
     const words = fold(q.value).split(/\s+/).filter(Boolean);
+    // Aucun vin tant que rien n'est tapé : la liste complète ne sert pas à trouver une fiche.
+    if (!words.length) { fill(list, h('p', { class: 'muted' }, 'Tapez le nom, l’appellation ou le producteur.')); return; }
     const match = items.filter((i) => words.every((w) => i.text.includes(w)));
     const inCave = match.filter((i) => i.stock > 0);
-    const others = words.length ? match.filter((i) => i.stock <= 0) : [];
-    fill(list, 
-      inCave.length ? section('Dans ma cave', h('div', { class: 'list' }, inCave.slice(0, 40).map((i) => wineRow(i, { onOpen: open })))) : h('p', { class: 'muted' }, words.length ? 'Aucun produit de votre cave ne correspond.' : 'Votre cave est vide pour l’instant.'),
-      others.length ? section('Autres fiches (hors cave)', h('div', { class: 'list' }, others.slice(0, 20).map((i) => wineRow(i, { onOpen: open })))) : null);
+    const others = match.filter((i) => i.stock <= 0);
+    fill(list,
+      inCave.length ? section('Dans ma cave', h('div', { class: 'list' }, inCave.slice(0, 40).map((i) => wineRow(i, { onOpen: open })))) : h('p', { class: 'muted' }, 'Aucun produit de votre cave ne correspond.'),
+      others.length ? section('Déjà noté hors cave', h('div', { class: 'list' }, others.slice(0, 20).map((i) => wineRow(i, { onOpen: open })))) : null);
   }
   q.addEventListener('input', draw);
   draw();
+
+  const choices = h('div', { class: 'choice-grid' },
+    h('button', { class: 'choice', type: 'button', onClick: () => showSearch() }, icon('cave'), h('strong', {}, 'De ma cave'), h('span', { class: 'muted' }, 'Chercher la fiche dans ma cave')),
+    h('button', { class: 'choice', type: 'button', onClick: () => ctx.go('tasting-off') }, icon('glass'), h('strong', {}, 'Hors cave'), h('span', { class: 'muted' }, 'Restaurant, repas chez des amis… sans entrée en cave')));
+  const slot = h('div', {});
+  function showSearch() {
+    fill(slot, search);
+    choices.classList.add('chosen');
+    choices.firstElementChild.classList.add('on');
+    choices.firstElementChild.setAttribute('aria-pressed', 'true');
+    q.focus();
+  }
   return h('main', { class: 'screen' }, topbar('Nouvelle notation', { onBack: ctx.back }),
-    h('p', { class: 'lead' }, 'Quel produit avez-vous dégusté ?'),
-    h('label', { class: 'searchbox' }, icon('search'), q), list,
-    h('section', { class: 'callout' }, h('strong', {}, 'Un produit qui n’est pas dans ma cave'),
-      h('p', { class: 'muted' }, 'Restaurant, repas chez des amis… La note est gardée sans entrée en cave, le stock ne change pas.'),
-      h('button', { class: 'btn', type: 'button', onClick: () => ctx.go('tasting-off') }, 'Dégusté hors cave')),
-    footer());
+    h('p', { class: 'lead' }, 'Qu’avez-vous dégusté ?'),
+    choices, slot, footer());
 }
 
 /** A2 (et modification d'une note) : date, note, commentaire, sortie facultative d'une bouteille. */
