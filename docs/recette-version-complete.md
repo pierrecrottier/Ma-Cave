@@ -37,6 +37,7 @@ Pour tester sur la taille d'un téléphone : F12, puis l'icône « appareil mobi
 ## Modifications de la version 0.3.24
 
 - [ ] **Corriger tous les champs d'une entrée** : dans l'historique des entrées, « Modifier » propose la contenance, la quantité, la cave, le casier et la rangée (avec ajout ou retrait d'un casier), la date, l'origine (achat ou offert), le prix et la devise, le lieu et la date d'achat ou « offert par ». La contenance vaut pour toute l'entrée. Une quantité plus petite que le nombre de bouteilles déjà sorties ou transférées est refusée avec une explication. Changer le casier ne déplace pas les bouteilles déjà transférées.
+- [ ] **Champs de date sur iPhone** : dans « Modifier l'entrée », Nouvelle entrée, Sortir, Transférer et les dégustations, le champ de date a la même largeur et la même hauteur que les autres champs, sans dépasser à droite.
 
 ## Modifications de la version 0.3.23
 

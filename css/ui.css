@@ -425,3 +425,9 @@ dialog.sheet.center .sheet-body { padding: 24px 20px 12px; max-height: none; }
 .plain .depth-2 > .row { padding-left: 40px; }
 .plain .depth-3 > .row { padding-left: 56px; }
 .group-note { padding: 12px 4px 4px; font-size: 13px; }
+/* champs date sur iPhone : le style natif de Safari ignore la largeur et la hauteur du champ et dépasse à droite */
+.field input[type="date"] {
+  -webkit-appearance: none; appearance: none; box-sizing: border-box;
+  min-width: 0; max-width: 100%; text-align: left;
+}
+.field input[type="date"]::-webkit-date-and-time-value { text-align: left; margin: 0; }
