@@ -13,6 +13,8 @@ afterEach(() => configureReferentiel(null)); // le réglage est global : on le r
 const withWines = (...fields) => fields.reduce((d, f) => addWine(d, newWine(f), 1), emptyData());
 // Applique les corrections comme le fait l'appli après chaque enregistrement.
 const live = (d) => { configureReferentiel(d.settings); return d; };
+// Une sous-région créée par l'utilisateur : Médoc dans Bordeaux, avec Pauillac et Margaux dedans.
+const withMedoc = (d) => live(['Pauillac', 'Margaux'].reduce((x, a) => setParent(x, a, 'Médoc'), addRef(d, 'regions', 'Médoc', { parent: 'Bordeaux' })));
 
 test('types de vin et genres de spiritueux : ajouter, renommer (les fiches suivent), retirer si inutilisé', () => {
   let d = withWines({ name: 'A', type: 'rosé moelleux' }, { name: 'B', category: 'spiritueux', type: 'gin' });
@@ -73,7 +75,7 @@ test('cépages : créer, renommer (fiches et profil suivent), fusionner, retirer
 });
 
 test('pays, régions et sous-régions : créer, classer, placer sous un pays ou une région', () => {
-  let d = withWines({ name: 'A', country: 'France', region: 'Bordeaux' });
+  let d = withMedoc(withWines({ name: 'A', country: 'France', region: 'Bordeaux' }));
   d = live(addRef(d, 'countries', 'Géorgie'));
   d = live(addRef(d, 'regions', 'Kakhétie', { country: 'Géorgie' }));
   d = live(addRef(d, 'regions', 'Telavi', { parent: 'Kakhétie' }));
@@ -93,17 +95,17 @@ test('pays, régions et sous-régions : créer, classer, placer sous un pays ou 
 
 test('parentés : déplacer, détacher, refuser les boucles', () => {
   let d = emptyData();
-  assert.equal(parentOf('Pauillac'), 'Médoc');
-  d = live(setParent(d, 'Pauillac', 'Bordeaux', 3));
   assert.equal(parentOf('Pauillac'), 'Bordeaux');
+  d = live(setParent(d, 'Pauillac', 'Bourgogne', 3));
+  assert.equal(parentOf('Pauillac'), 'Bourgogne');
   d = live(setParent(d, 'Pauillac', ''));
   assert.equal(parentOf('Pauillac'), '', 'détachée : plus de lieu qui la contient');
-  d = live(setParent(d, 'Pauillac', 'Médoc'));
-  assert.equal(parentOf('Pauillac'), 'Médoc');
+  d = live(setParent(d, 'Pauillac', 'Bordeaux'));
+  assert.equal(parentOf('Pauillac'), 'Bordeaux');
   assert.equal(JSON.stringify(d.settings.referentiel?.parents ?? {}), '{}', 'revenir à l’origine n’laisse aucune correction');
   assert.throws(() => setParent(d, 'Bordeaux', 'Pauillac'), /boucle|contenu/i);
-  assert.throws(() => setParent(d, 'Médoc', 'Médoc'), /lui-même|boucle/i);
-  assert.throws(() => setParent(d, 'Médoc', 'Lieu inconnu'), /introuvable|inconnu/i);
+  assert.throws(() => setParent(d, 'Jura', 'Jura'), /lui-même|boucle/i);
+  assert.throws(() => setParent(d, 'Jura', 'Lieu inconnu'), /introuvable|inconnu/i);
   // Le pays d'une région se corrige aussi.
   d = live(setRegionCountry(d, 'Douro', 'Espagne'));
   assert.equal(placeTree(d).find((c) => c.country === 'Espagne').regions.some((r) => r.name === 'Douro'), true);
@@ -111,7 +113,8 @@ test('parentés : déplacer, détacher, refuser les boucles', () => {
 });
 
 test('renommer un lieu : les fiches et les parentés suivent', () => {
-  let d = withWines({ name: 'A', country: 'France', region: 'Bordeaux', appellation: 'Pauillac' }, { name: 'B', country: 'France', region: 'Médoc', appellation: 'Margaux' });
+  let d = [{ name: 'A', country: 'France', region: 'Bordeaux', appellation: 'Pauillac' }, { name: 'B', country: 'France', region: 'Médoc', appellation: 'Margaux' }]
+    .reduce((x, f) => addWine(x, newWine(f), 1), withMedoc(emptyData()));
   d = live(renameRef(d, 'regions', 'Médoc', 'Médoc (rive gauche)'));
   assert.equal(d.wines[1].region, 'Médoc (rive gauche)');
   assert.equal(parentOf('Médoc (rive gauche)'), 'Bordeaux', 'sa propre parenté suit');
@@ -130,7 +133,7 @@ test('renommer un lieu : les fiches et les parentés suivent', () => {
 test('retirer un lieu : refusé s’il est utilisé ou s’il en contient d’autres', () => {
   let d = withWines({ name: 'A', country: 'France', region: 'Bordeaux', appellation: 'Pauillac' });
   assert.throws(() => removeRef(d, 'regions', 'Bordeaux'), /1 fiche/);
-  assert.throws(() => removeRef(d, 'regions', 'Médoc'), /contient/);
+  assert.throws(() => removeRef(d, 'regions', 'Jura'), /contient/);
   assert.throws(() => removeRef(d, 'appellations', 'Pauillac'), /1 fiche/);
   assert.throws(() => removeRef(d, 'countries', 'France'), /1 fiche|contient/);
   d = live(removeRef(d, 'appellations', 'Pomerol'));

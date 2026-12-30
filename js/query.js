@@ -134,7 +134,7 @@ export function groupItems(items, by = 'region') {
 
 // Ce que chaque critère de filtre lit sur un article.
 const FACET_PICKS = {
-  // Sa région, plus les lieux qui la contiennent (et ceux de l'appellation) : « Languedoc » est proposé pour des Corbières.
+  // Sa région, plus les lieux qui la contiennent (et ceux de l'appellation) : « Languedoc-Roussillon » est proposé pour des Corbières.
   region: (i) => regionLabels(i.wine),
   grape: (i) => i.wine.grapes,
   appellation: (i) => [i.wine.appellation],

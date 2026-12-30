@@ -1,4 +1,4 @@
-// Hiérarchie des lieux (région, appellation) : un lieu peut être contenu dans un autre (Corbières dans Languedoc).
+// Hiérarchie des lieux (région, appellation) : un lieu peut être contenu dans un autre (Corbières dans Languedoc-Roussillon).
 import { currentReferentiel } from './ref-config.js';
 import { fold } from './util.js';
 

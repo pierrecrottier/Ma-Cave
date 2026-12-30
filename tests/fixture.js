@@ -11,7 +11,7 @@ export function fixture() {
   const mk = (f) => newWine(f);
   const wines = {
     pom: mk({ name: 'Pommard Fictif', type: 'rouge', country: 'France', region: 'Bourgogne', appellation: 'Pommard', vintage: 2019, grapes: ['Pinot noir'], drinkFrom: 2024, drinkTo: 2030, producer: { name: 'Domaine Alpha', address: '12 rue des Vignes, Beaune' } }),
-    pau: mk({ name: 'Pauillac Fictif', type: 'rouge', country: 'France', region: 'Médoc', appellation: 'Pauillac', vintage: 2010, grapes: ['Cabernet sauvignon', 'Merlot'], drinkFrom: 2015, drinkTo: 2025 }),
+    pau: mk({ name: 'Pauillac Fictif', type: 'rouge', country: 'France', region: 'Bordeaux', appellation: 'Pauillac', vintage: 2010, grapes: ['Cabernet sauvignon', 'Merlot'], drinkFrom: 2015, drinkTo: 2025 }),
     sau: mk({ name: 'Sauternes Fictif', type: 'blanc moelleux', country: 'France', region: 'Bordeaux', appellation: 'Sauternes', vintage: 2022, grapes: ['Sémillon'], drinkFrom: 2024, drinkTo: 2040 }),
     rie: mk({ name: 'Riesling Fictif', type: 'blanc sec', country: 'France', region: 'Alsace', appellation: 'Alsace Grand Cru', vintage: null, grapes: ['Riesling'] }),
     hors: mk({ name: 'Vin de passage', type: 'rosé', country: 'France', region: 'Provence', vintage: 2023, grapes: ['Grenache'] }),

@@ -4,7 +4,7 @@
 // les ajouts dans `added` (ou dans `grapes` / `appellations`, avec leur profil), les parentés corrigées dans `parents`.
 import {
   GRAPES_REF, APPELLATIONS_REF, REGIONS_REF, COUNTRIES_REF, SPIRIT_REGIONS_REF, SPIRIT_COUNTRIES_REF,
-  PARENT_REF, BASE_WINE_TYPES, BASE_SPIRIT_KINDS, REGION_COUNTRY,
+  PARENT_REF, BASE_WINE_TYPES, BASE_SPIRIT_KINDS, REGION_COUNTRY, REGION_PROFILES,
 } from './data/referentiel.js';
 import { effectiveReferentiel } from './ref-config.js';
 import { touchSettings, categoryOf, canonicalGrape } from './wine.js';
@@ -55,7 +55,7 @@ export function refNames(data, kind) {
 export function listRef(data, kind) {
   const over = overrides(data, kind);
   return names(data, kind).map((name) => {
-    const origin = KINDS[kind][name] ?? { profile: '', pairings: [] };
+    const origin = KINDS[kind][name] ?? (kind === 'appellations' ? REGION_PROFILES[name] : null) ?? { profile: '', pairings: [] };
     const key = Object.keys(over).find((k) => same(k, name));
     const o = key ? over[key] : null;
     return o

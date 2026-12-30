@@ -1,7 +1,8 @@
 // Petits outils partagés (texte français, dates).
 export const collatorFr = new Intl.Collator('fr', { numeric: true, sensitivity: 'base' });
 
-export const fold = (s) => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+// L'apostrophe courbe (’), que l'iPhone écrit tout seul, vaut l'apostrophe droite du référentiel.
+export const fold = (s) => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').replace(/[’‘]/g, "'").toLowerCase().trim();
 
 /** Jour local au format AAAA-MM-JJ. */
 export function localDay(date = new Date()) {

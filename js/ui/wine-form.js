@@ -110,7 +110,7 @@ export function wineFields({ wine, known, regions = [], appellations = [], count
     grapes.element.hidden = sp; drinkBlock.hidden = sp;
   }
 
-  // Choisir une appellation connue remplit la région (Corbières → Languedoc), sans écraser une région déjà saisie.
+  // Choisir une appellation connue remplit la région (Corbières → Languedoc-Roussillon), sans écraser une région déjà saisie.
   appellation.addEventListener('change', () => {
     if (region.value.trim()) return;
     const r = regionFor(appellation.value.trim());

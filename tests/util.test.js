@@ -22,3 +22,9 @@ test('sinceLabel : aujourd’hui, hier, il y a N jours', () => {
   assert.equal(sinceLabel(now - 8 * DAY - 5000, now), 'il y a 8 jours');
   assert.equal(sinceLabel(now + DAY, now), 'aujourd’hui');
 });
+
+import { fold } from '../js/util.js';
+
+test('fold : accents, casse et forme de l’apostrophe ignorés', () => {
+  assert.equal(fold(' Crémant d’Alsace '), fold("cremant d'alsace"));
+});

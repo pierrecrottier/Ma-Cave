@@ -22,7 +22,7 @@ test('statistiques : totaux et répartition par type et région, sans aucune val
   const { d } = fixture();
   assert.deepEqual(totals(d), { bottles: 15, wines: 4, caves: 2 });
   assert.deepEqual(stockBy(d, 'type'), [{ label: 'Rouge', count: 7 }, { label: 'Blanc sec', count: 6 }, { label: 'Blanc moelleux', count: 2 }]);
-  assert.deepEqual(stockBy(d, 'region').map((r) => r.label), ['Alsace', 'Bordeaux', 'Bourgogne', 'Médoc']); // Bordeaux (5) contient le Médoc (3)
+  assert.deepEqual(stockBy(d, 'region').map((r) => r.label), ['Bordeaux', 'Alsace', 'Bourgogne'].sort());
   assert.ok(!JSON.stringify([totals(d), stockBy(d, 'type')]).match(/31|prix|€/));
 });
 
@@ -33,7 +33,6 @@ test('carte : une case par région, compte des bouteilles, régions hors carte r
   const t = (r) => tiles.find((x) => x.region === r);
   assert.equal(t('Bourgogne').bottles, 4);
   assert.equal(t('Alsace').bottles, 6);
-  assert.equal(t('Médoc').wines, 1);
   assert.equal(t('Champagne').bottles, 0);
 });
 
@@ -50,7 +49,7 @@ test('profil de goût : moyenne et nombre de vins par cépage (hors cave compris
 
 test('profil de goût : autres regroupements', () => {
   const { d } = fixture();
-  assert.deepEqual(tasteProfile(d, 'region').rows.map((r) => r.label).sort(), ['Bordeaux', 'Bourgogne', 'Médoc', 'Provence']); // une note du Médoc compte aussi pour Bordeaux
+  assert.deepEqual(tasteProfile(d, 'region').rows.map((r) => r.label).sort(), ['Bordeaux', 'Bourgogne', 'Provence']);
   assert.ok(tasteProfile(d, 'region').never.includes('Alsace'));
   assert.deepEqual(tasteProfile(d, 'type').rows.map((r) => r.label).sort(), ['Rosé', 'Rouge']);
   assert.deepEqual(tasteProfile(d, 'vintage').never, []);

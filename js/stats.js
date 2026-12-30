@@ -45,9 +45,9 @@ export const MAP_REGIONS = [
   { region: 'Champagne', col: 2, row: 0 }, { region: 'Alsace', col: 3, row: 0 },
   { region: 'Loire', col: 1, row: 1 }, { region: 'Bourgogne', col: 2, row: 1 }, { region: 'Jura', col: 3, row: 1 },
   { region: 'Beaujolais', col: 2, row: 2 }, { region: 'Savoie', col: 4, row: 2 },
-  { region: 'Médoc', col: 0, row: 3 }, { region: 'Bordeaux', col: 1, row: 3 }, { region: 'Vallée du Rhône', col: 3, row: 3 },
-  { region: 'Sud-Ouest', col: 1, row: 4 }, { region: 'Languedoc', col: 2, row: 4 }, { region: 'Provence', col: 3, row: 4 },
-  { region: 'Roussillon', col: 2, row: 5 }, { region: 'Corse', col: 4, row: 5 },
+  { region: 'Bordeaux', col: 1, row: 3 }, { region: 'Vallée du Rhône', col: 3, row: 3 },
+  { region: 'Sud-Ouest', col: 1, row: 4 }, { region: 'Languedoc-Roussillon', col: 2, row: 4 }, { region: 'Provence', col: 3, row: 4 },
+  { region: 'Corse', col: 4, row: 5 },
 ];
 
 /** Niveau de couleur d'une case de la carte : 0 = vide, 1 à 5 = de plus en plus foncé, au prorata de la case la plus fournie. */

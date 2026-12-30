@@ -1,6 +1,6 @@
-# Recette de la version complète (0.3.24)
+# Recette de la version complète (0.3.25)
 
-À faire sur l'ordinateur avec des données fictives (`node tools/serve.mjs`, puis http://localhost:8080). Pour repartir de zéro : F12, onglet Application, « Effacer les données du site ». La version affichée en bas de l'accueil doit être 0.3.24.
+À faire sur l'ordinateur avec des données fictives (`node tools/serve.mjs`, puis http://localhost:8080). Pour repartir de zéro : F12, onglet Application, « Effacer les données du site ». La version affichée en bas de l'accueil doit être 0.3.25.
 
 Pour tester sur la taille d'un téléphone : F12, puis l'icône « appareil mobile ». Essayer 375 × 667 (iPhone SE) et 360 × 740 (Android).
 
@@ -14,8 +14,8 @@ Pour tester sur la taille d'un téléphone : F12, puis l'icône « appareil mobi
 - [ ] Ajouter un vin : recherche de doublon, fiche (plusieurs cépages, liste qui s'enrichit, millésime « NM » accepté), entrée (quantité, contenance préréglée ou libre, achat ou offert), rangement.
 - [ ] **Vins mutés** : les types « rouge muté » et « blanc muté » existent dans la fiche (après « rouge » et « blanc moelleux »), dans les filtres et l'import CSV (« rouge muté », « blanc muté », « vin doux naturel blanc », « fortified »…) ; la liste de types du modèle Excel les propose aussi.
 - [ ] **Carte mosaïque** : la couleur de chaque case s'intensifie avec son nombre de bouteilles (5 niveaux, la case la plus fournie est la plus foncée) ; la case choisie est cerclée. Aucun texte explicatif au-dessus.
-- [ ] **Répartition par région et Mes goûts par région** : même règle que le filtre et la carte (le Médoc compte aussi dans Bordeaux ; un vin sans région mais d'une appellation connue est rangé dans sa région). Une phrase sous la liste le rappelle.
-- [ ] **Hiérarchie des lieux** : un lieu peut être contenu dans un autre (Corbières dans Languedoc, Pauillac dans Médoc dans Bordeaux, Pommard dans Bourgogne). Dans Ma cave, le filtre Région « Languedoc » montre aussi les vins de Corbières ; « Bordeaux » montre aussi les Médoc ; « Médoc » ne montre pas les autres Bordeaux. La liste du filtre propose aussi les régions parentes. Sur la carte, Bordeaux compte les bouteilles du Médoc (elles sont comptées sur les deux cases). Dans une fiche, choisir une appellation connue remplit la région si elle est vide, sans écraser une région déjà saisie. Une région saisie à la main fait foi sur l'appellation.
+- [ ] **Répartition par région et Mes goûts par région** : même règle que le filtre et la carte (un vin sans région mais d'une appellation connue est rangé dans sa région). Une phrase sous la liste le rappelle.
+- [ ] **Hiérarchie des lieux** : un lieu peut être contenu dans un autre (Corbières dans Languedoc-Roussillon, Pauillac dans Bordeaux, Pommard dans Bourgogne). Dans Ma cave, le filtre Région « Languedoc-Roussillon » montre aussi un vin de Corbières sans région. La liste du filtre propose aussi les régions parentes. Dans une fiche, choisir une appellation connue remplit la région si elle est vide, sans écraser une région déjà saisie. Une région saisie à la main fait foi sur l'appellation.
 - [ ] **Carte** : onglet Carte de « Stats et carte » sans texte explicatif au-dessus de la carte. Les idées de carte (relief, épurée, coupe, mosaïque) sont dans `docs/maquettes/maquettes-carte.html`, à ouvrir depuis le serveur local.
 - [ ] **Spiritueux, régions et pays** : en choisissant « Spiritueux » dans une fiche, les suggestions de région (Highlands, Speyside, Cognac, Pays d'Auge, Jalisco…) et de pays (Écosse, Irlande, Japon, Mexique…) remplacent celles des vins ; en revenant sur « Vin », les listes de vins reviennent. La saisie reste libre.
 - [ ] **Import du modèle Excel** : `docs/modele-import-cave.xlsx` (feuille « Ma cave ») exporté en CSV : 22 colonnes reconnues (dont Hors cave, Sans millésime, Adresse du producteur, Prix unitaire, Devise), 4 lignes fictives importées (vin en stock avec prix, vin hors cave, NM, whisky). Colonne « Hors cave » : « Oui » = hors cave (quantité ignorée), vide ou « Non » = la quantité décide ; l'ancienne colonne « Ma cave / Hors cave » est toujours lue. Prix et devise vont sur l'entrée des bouteilles importées (euro par défaut) ; un prix sur une ligne sans bouteille est signalé dans l'aperçu, pas importé. Les entiers écrits « 2019.0 » sont acceptés.
@@ -33,6 +33,12 @@ Pour tester sur la taille d'un téléphone : F12, puis l'icône « appareil mobi
 - [ ] Sortir une bouteille, annuler la sortie ; transférer vers un autre casier ou une autre cave.
 - [ ] Nouvelle notation (bouton de l'accueil) : un vin de la cave (avec sortie d'une bouteille) et un produit hors cave. Modifier et supprimer une note.
 - [ ] **Supprimer une fiche** (Modifier la fiche, tout en bas) : la fenêtre annonce ce qui sera effacé (bouteilles, notes, historique) ; « Annuler » ne change rien ; « Supprimer la fiche » retire le vin de Ma cave.
+
+## Modifications de la version 0.3.25
+
+- [ ] **Référentiel corrigé** : listes des pays, régions, appellations et cépages remplacées par celles de l'utilisateur ; les accords mets-vins déjà rédigés sont gardés. Les valeurs nouvelles n'ont pas encore d'accord (« Aucun accord renseigné »).
+- [ ] **Carte** : une case « Languedoc-Roussillon », plus de case Médoc ; sous la carte, seulement les régions étrangères qui ont des bouteilles.
+- [ ] **Apostrophes** : « Crémant d’Alsace » et « Crémant d'Alsace » sont le même nom.
 
 ## Modifications de la version 0.3.24
 

@@ -54,13 +54,14 @@ export function statsScreen(ctx) {
     body = h('div', { class: 'stack' },
       chipGroup({ options: [{ value: 'type', label: 'Par type' }, { value: 'region', label: 'Par région' }, { value: 'cave', label: 'Par cave' }], value: v.by, label: 'Répartition', onChange: (b) => { v.by = b; redraw(); } }).element,
       rows.length ? h('ul', { class: 'plain bars' }, rows.map((r) => h('li', { class: 'bar-row' }, h('span', {}, r.label), bar((r.count / max) * 100), h('strong', {}, String(r.count))))) : emptyState('Aucune bouteille en cave.'),
-      v.by === 'region' ? h('p', { class: 'field-hint' }, 'Un vin compte aussi dans les régions qui contiennent la sienne (le Médoc compte dans Bordeaux) : le total des lignes peut dépasser le nombre de bouteilles.') : null,
+      v.by === 'region' ? h('p', { class: 'field-hint' }, 'Un vin compte aussi dans les régions qui contiennent la sienne : le total des lignes peut dépasser le nombre de bouteilles.') : null,
       h('p', { class: 'field-hint' }, 'Répartition du stock uniquement. Aucune valeur d’achat n’est calculée ni affichée.'));
   } else if (category === 'spiritueux') {
     body = emptyState('La carte ne concerne que les vins.', 'Choisissez « Vins » ou « Tous » pour la voir. La répartition par région des spiritueux est dans l’onglet Répartition.');
   } else {
     const tiles = regionTiles(wines);
-    const abroad = foreignTiles(wines);
+    // Le référentiel compte plus de 50 régions étrangères : seules celles qui ont des bouteilles ont une case.
+    const abroad = foreignTiles(wines).filter((t) => t.bottles > 0);
     const other = unmappedBottles(wines);
     const selected = v.region ? winesInRegion(wines, v.region) : [];
     const hottest = Math.max(0, ...tiles.map((t) => t.bottles), ...abroad.map((t) => t.bottles));
@@ -70,7 +71,7 @@ export function statsScreen(ctx) {
     }, h('span', { class: 'region-name' }, tile.region), h('strong', {}, String(tile.bottles)));
     body = h('div', { class: 'stack' },
       h('div', { class: 'map' }, tiles.map((tile) => tileButton(tile, ` col-${tile.col} row-${tile.row}`))),
-      section('Hors de France', h('div', { class: 'map-foreign' }, abroad.map((tile) => tileButton(tile)))),
+      section('Hors de France', abroad.length ? h('div', { class: 'map-foreign' }, abroad.map((tile) => tileButton(tile))) : h('p', { class: 'muted' }, 'Aucune bouteille d’une région étrangère.')),
       other ? h('p', { class: 'muted' }, `${plural(other, 'bouteille')} hors de ces régions (autres régions ou pays).`) : null,
       v.region ? section(v.region, selected.length
         ? [h('div', { class: 'list' }, selected.map((i) => wineRow(i, { onOpen: (id) => ctx.go('fiche', { wineId: id }) }))),

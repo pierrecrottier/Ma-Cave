@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { configureReferentiel } from '../js/ref-config.js';
 import { emptyData } from '../js/model.js';
 import { newWine, addWine } from '../js/wine.js';
 import { addCave, addEntry, removeBottles } from '../js/cellar.js';
@@ -195,9 +196,11 @@ test('filtre par appellation : une ou plusieurs, contenues comprises ; compté d
   assert.deepEqual(names({ appellations: ['pommard', 'Pauillac'] }), ['Pauillac Fictif', 'Pommard Fictif'], 'accents et casse ignorés');
   assert.deepEqual(names({ appellations: ['Chablis'] }), [], 'aucun vin de cette appellation');
   assert.deepEqual(names({ appellations: [] }).length, 6, 'aucun choix : pas de filtre');
-  // Choisir une appellation inclut celles qu'elle contient (Saint-Émilion contient Saint-Émilion Grand Cru).
+  // Choisir une appellation inclut celles qu'elle contient (ici, un lieu rangé par l’utilisateur sous Saint-Émilion).
+  configureReferentiel({ referentiel: { parents: { 'Saint-Émilion Grand Cru': 'Saint-Émilion' } } });
   const se = { ...d, wines: d.wines.map((w) => (w.id === wines.sau.id ? { ...w, appellation: 'Saint-Émilion Grand Cru' } : w)) };
   const fromSe = applyFilters(buildItems(se, 2026), { ...emptyFilters(), appellations: ['Saint-Émilion'] }).map((i) => i.wine.name);
+  configureReferentiel(null);
   assert.deepEqual(fromSe, ['Sauternes Fictif']);
   assert.equal(activeFilterCount({ ...emptyFilters(), appellations: ['Pommard'] }), 1);
   assert.deepEqual(facetValues(items, 'appellation'), ['Alsace Grand Cru', 'Gevrey-Chambertin', 'Pauillac', 'Pommard', 'Sauternes']);
