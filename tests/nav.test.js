@@ -31,6 +31,18 @@ test('go / retour de l’appli : la pile et l’historique du navigateur restent
   assert.equal(renders.at(-1), 'home');
 });
 
+test('up : remonte de plusieurs écrans d’un coup, historique aligné, un seul affichage', () => {
+  const { nav, history, renders } = setup();
+  nav.tab('home'); nav.go('stats'); nav.go('stats', { path: ['France'] }); nav.go('stats', { path: ['France', 'Loire'] });
+  const before = renders.length;
+  nav.up(2);
+  assert.deepEqual(nav.top(), { name: 'stats', params: {} });
+  assert.equal(history.pos, 1);
+  assert.equal(renders.length, before + 1);
+  history.back();
+  assert.deepEqual(nav.stack.map((s) => s.name), ['home']);
+});
+
 test('bouton Retour du téléphone : remonte d’un écran, sans effet à la racine', () => {
   const { nav, history } = setup();
   nav.tab('home'); nav.go('cave'); nav.go('fiche', {});

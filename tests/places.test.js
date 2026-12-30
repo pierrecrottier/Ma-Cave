@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { PARENT_REF, APPELLATIONS_REF, REGIONS_REF } from '../js/data/referentiel.js';
 import { parentOf, ancestors, wineIsWithin, regionFor } from '../js/places.js';
 import { applyFilters, buildItems, emptyFilters, facetValues } from '../js/query.js';
-import { regionTiles, winesInRegion, unmappedBottles } from '../js/stats.js';
+import { regionTiles, winesAt } from '../js/stats.js';
 import { fixture } from './fixture.js';
 import { fold } from '../js/util.js';
 
@@ -71,8 +71,7 @@ test('carte : une région compte les bouteilles des lieux qu’elle contient', (
   assert.equal(bordeaux(d).bottles, 5, 'Pauillac (3) et Sauternes (2)');
   const d2 = withWine(d, 'Pommard Fictif', { region: '', appellation: 'Corbières' });
   assert.equal(regionTiles(d2).find((t) => t.region === 'Languedoc-Roussillon').bottles, 4);
-  assert.ok(winesInRegion(d2, 'Languedoc-Roussillon').some((i) => i.wine.name === 'Pommard Fictif'));
-  assert.equal(unmappedBottles(d2), 0, 'rattaché à une région connue : pas « hors carte »');
+  assert.ok(winesAt(d2, ['France', 'Languedoc-Roussillon']).some((i) => i.wine.name === 'Pommard Fictif'));
 });
 
 test('répartition par région : même règle que le filtre, chaque chiffre annoncé est ce que le lien « Voir dans Ma cave » ouvre', async () => {

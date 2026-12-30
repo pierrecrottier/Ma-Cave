@@ -31,6 +31,8 @@ export function createNavigator({ history, render }) {
     go(name, params = {}) { stack.push({ name, params }); history.pushState({ d: stack.length }, ''); render(); },
     /** « Retour » de l'appli : on laisse l'historique reculer, l'écran suit dans onPopState. */
     back() { if (stack.length > 1) history.go(-1); else setStack([{ name: 'home', params: {} }]); },
+    /** Remonte de n écrans d'un coup (niveaux de la carte), avec un seul affichage. */
+    up(n) { setStack(stack.slice(0, Math.max(1, stack.length - n))); },
     /** Même écran avec d'autres paramètres : ni pile ni historique ne changent. */
     replace(name, params) {
       const top = stack.at(-1);

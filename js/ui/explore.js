@@ -1,8 +1,9 @@
 // Explorer : envies (D1), statistiques et carte (D2), profil de goût (D3), du plat au vin (D5). Le référentiel (D4) est dans referentiel-screen.js.
 import { h } from './dom.js';
 import { topbar, field, chipGroup, guarded, footer, section, confirmDialog, tabs, bar, pill, wineRow, emptyState } from './widgets.js';
+import { icon } from './icons.js';
 import { addWish, deleteWish } from '../wishes.js';
-import { totals, stockBy, stockByCave, regionTiles, foreignTiles, winesInRegion, unmappedBottles, tasteProfile, scopeCategory, heatLevel } from '../stats.js';
+import { totals, stockBy, stockByCave, regionTiles, mapTiles, winesAt, MAP_NONE, tasteProfile, scopeCategory, heatLevel } from '../stats.js';
 import { CATEGORY_TABS } from './cave.js';
 import { suggestForDish } from '../plat.js';
 import { DISHES } from '../data/referentiel.js';
@@ -40,7 +41,58 @@ export function wishesScreen(ctx) {
 
 // ---------- D2 : statistiques et carte ----------
 
-export function statsScreen(ctx) {
+/** Carte par niveaux. path : l'endroit affiché ([] = monde) ; chaque zoom est un écran de plus, donc « Retour » dézoome. */
+function mapView(ctx, wines, path) {
+  const level = path.length;
+  const zoom = (name) => ctx.go('stats', { path: [...path, name] });
+  const labelAt = (i) => path[i] || MAP_NONE[i];
+  const here = winesAt(wines, path);
+  const tiles = level < 3 ? mapTiles(wines, path) : [];
+  const grid = level === 1 && path[0] === 'France' ? regionTiles(wines) : [];
+  const onGrid = new Set(grid.map((t) => t.name));
+  const rest = tiles.filter((t) => !onGrid.has(t.name));
+  const hottest = Math.max(0, ...tiles.map((t) => t.bottles));
+  const tile = (t, extra = '') => h('button', {
+    class: `region${extra}${t.bottles ? ` has heat-${heatLevel(t.bottles, hottest)}` : ''}`, type: 'button', disabled: !t.bottles,
+    'aria-label': `${t.label} : ${plural(t.bottles, 'bouteille')}`, onClick: () => zoom(t.name),
+  }, h('span', { class: 'region-name' }, t.label), h('strong', {}, String(t.bottles)));
+  const tileGrid = (list) => h('div', { class: 'map-tiles' }, list.map((t) => tile(t)));
+
+  const crumbs = level ? h('nav', { class: 'crumbs', 'aria-label': 'Niveaux de la carte' }, ['Monde', ...path.map((_, i) => labelAt(i))].map((label, i) => (i === level
+    ? h('span', { class: 'crumb', 'aria-current': 'location' }, label)
+    : [h('button', { class: 'crumb', type: 'button', onClick: () => ctx.up(level - i) }, label), icon('chevron')]))) : null;
+  // Le compte de l'endroit affiché a sa propre carte ; le découpage géographique vient dessous, sous son titre.
+  const count = h('div', { class: 'card totals' }, h('strong', { class: 'big' }, String(here.reduce((n, i) => n + i.stock, 0))),
+    h('span', {}, `${here.reduce((n, i) => n + i.stock, 0) > 1 ? 'bouteilles' : 'bouteille'} · ${plural(here.length, 'vin')}`));
+
+  const wineList = (items) => h('div', { class: 'list' }, items.map((i) => wineRow(i, { onOpen: (id) => ctx.go('fiche', { wineId: id }) })));
+  const listsAppellations = level === 2 && tiles.some((t) => t.name);
+  const title = level === 0 ? 'Par pays' : level === 1 ? 'Par région' : listsAppellations ? 'Par appellation' : 'Les vins';
+  let body;
+  if (!here.length && !grid.length) body = emptyState(level ? 'Aucune bouteille ici.' : 'Aucune bouteille en cave.');
+  else if (level === 0) body = tileGrid(tiles);
+  else if (level === 1) {
+    body = [grid.length ? h('div', { class: 'map' }, grid.map((t) => tile(t, ` col-${t.col} row-${t.row}`))) : null, rest.length ? tileGrid(rest) : null];
+  } else if (listsAppellations) body = tileGrid(tiles);
+  // Dernier niveau, ou région dont aucun vin n'a d'appellation : la liste des vins.
+  else body = wineList(here);
+
+  const [, region, appellation] = path;
+  const openCave = () => {
+    ctx.view.cave.filters = { ...emptyFilters(), category: 'vin', regions: region ? [region] : [], appellations: appellation ? [appellation] : [] };
+    ctx.tab('cave');
+  };
+  // Ma cave ne sait pas filtrer « sans région » ni « sans appellation » : pas de bouton pour ces cases.
+  const canFilter = here.length > 0 && (level === 2 ? region : level === 3 && appellation);
+  return h('div', { class: 'stack map-view' }, crumbs, count,
+    section(title, h('div', { class: 'stack' }, body, canFilter ? h('button', { class: 'btn', type: 'button', onClick: openCave }, 'Voir dans Ma cave') : null)),
+    // Sous la carte d'un pays ou d'une région : tous ses vins, rangés comme les cases (par région, puis par appellation).
+    (level === 1 && here.length) || listsAppellations ? section(level === 1 ? 'Les vins par région' : 'Les vins par appellation', tiles.map((t) => h('section', { class: 'group' },
+      h('h3', { class: 'group-head' }, h('span', {}, t.label), h('span', { class: 'group-count' }, `${plural(t.wines, 'vin')} · ${t.bottles} bt.`)),
+      wineList(t.items)))) : null);
+}
+
+export function statsScreen(ctx, { path = [] } = {}) {
   const v = ctx.view.stats;
   const category = v.category ?? 'tous';
   const scoped = scopeCategory(ctx.data, category);
@@ -59,29 +111,12 @@ export function statsScreen(ctx) {
   } else if (category === 'spiritueux') {
     body = emptyState('La carte ne concerne que les vins.', 'Choisissez « Vins » ou « Tous » pour la voir. La répartition par région des spiritueux est dans l’onglet Répartition.');
   } else {
-    const tiles = regionTiles(wines);
-    // Le référentiel compte plus de 50 régions étrangères : seules celles qui ont des bouteilles ont une case.
-    const abroad = foreignTiles(wines).filter((t) => t.bottles > 0);
-    const other = unmappedBottles(wines);
-    const selected = v.region ? winesInRegion(wines, v.region) : [];
-    const hottest = Math.max(0, ...tiles.map((t) => t.bottles), ...abroad.map((t) => t.bottles));
-    const tileButton = (tile, position = '') => h('button', {
-      class: `region${position}${tile.bottles ? ` has heat-${heatLevel(tile.bottles, hottest)}` : ''}${v.region === tile.region ? ' on' : ''}`, type: 'button', 'aria-pressed': String(v.region === tile.region),
-      'aria-label': `${tile.region} : ${plural(tile.bottles, 'bouteille')}`, onClick: () => { v.region = v.region === tile.region ? null : tile.region; redraw(); },
-    }, h('span', { class: 'region-name' }, tile.region), h('strong', {}, String(tile.bottles)));
-    body = h('div', { class: 'stack' },
-      h('div', { class: 'map' }, tiles.map((tile) => tileButton(tile, ` col-${tile.col} row-${tile.row}`))),
-      section('Hors de France', abroad.length ? h('div', { class: 'map-foreign' }, abroad.map((tile) => tileButton(tile))) : h('p', { class: 'muted' }, 'Aucune bouteille d’une région étrangère.')),
-      other ? h('p', { class: 'muted' }, `${plural(other, 'bouteille')} hors de ces régions (autres régions ou pays).`) : null,
-      v.region ? section(v.region, selected.length
-        ? [h('div', { class: 'list' }, selected.map((i) => wineRow(i, { onOpen: (id) => ctx.go('fiche', { wineId: id }) }))),
-          h('button', { class: 'btn', type: 'button', onClick: () => { ctx.view.cave.filters = { ...emptyFilters(), regions: [v.region] }; ctx.tab('cave'); } }, 'Voir dans Ma cave')]
-        : h('p', { class: 'muted' }, 'Aucune bouteille dans cette région.')) : null);
+    body = mapView(ctx, wines, path);
   }
   return h('main', { class: 'screen' }, topbar('Stats et carte', { onBack: ctx.back }),
-    tabs(CATEGORY_TABS, category, (c) => { v.category = c; v.region = null; redraw(); }),
-    tabs([{ value: 'repartition', label: 'Répartition' }, { value: 'carte', label: 'Carte' }], v.tab, (tab) => { v.tab = tab; redraw(); }),
-    h('div', { class: 'card totals' }, h('strong', { class: 'big' }, String(t.bottles)), h('span', {}, `${t.bottles > 1 ? 'bouteilles' : 'bouteille'} · ${category === 'spiritueux' ? `${t.wines} spiritueux` : category === 'tous' ? plural(t.wines, 'article') : plural(t.wines, 'vin')} · ${plural(t.caves, 'cave')}`)),
+    tabs(CATEGORY_TABS, category, (c) => { v.category = c; redraw(); }),
+    tabs([{ value: 'repartition', label: 'Répartition' }, { value: 'carte', label: 'Carte' }], v.tab, (tab) => { v.tab = tab; if (path.length) ctx.up(path.length); else redraw(); }),
+    v.tab === 'carte' && category !== 'spiritueux' ? null : h('div', { class: 'card totals' }, h('strong', { class: 'big' }, String(t.bottles)), h('span', {}, `${t.bottles > 1 ? 'bouteilles' : 'bouteille'} · ${category === 'spiritueux' ? `${t.wines} spiritueux` : category === 'tous' ? plural(t.wines, 'article') : plural(t.wines, 'vin')} · ${plural(t.caves, 'cave')}`)),
     body, footer());
 }
 

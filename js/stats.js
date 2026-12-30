@@ -1,11 +1,11 @@
 // Statistiques de stock (jamais de valeur d'achat), carte par région et profil de goût.
-import { buildItems, VINTAGE_BUCKETS, typeLabel } from './query.js';
+import { buildItems, sortItems, VINTAGE_BUCKETS, typeLabel } from './query.js';
 import { caveStock } from './cellar.js';
 import { refNames } from './referentiel.js';
-import { REGIONS_REF } from './data/referentiel.js';
 import { collatorFr, fold } from './util.js';
 import { categoryOf } from './wine.js';
-import { wineIsWithin, placesOf, regionLabels } from './places.js';
+import { ancestors, regionFor, regionLabels } from './places.js';
+import { currentReferentiel } from './ref-config.js';
 
 /** Les mêmes données, limitées à une catégorie (« tous » = rien n'est retiré) : toutes les statistiques s'en servent. */
 export function scopeCategory(data, category) {
@@ -56,32 +56,47 @@ export function heatLevel(bottles, max) {
   return Math.max(1, Math.min(5, Math.ceil((bottles / max) * 5)));
 }
 
+// ---------- carte par niveaux : monde → pays → région → appellation ----------
+
+/** Nom des cases qui regroupent les vins auxquels il manque le pays, la région ou l'appellation (dans le chemin, elles valent ''). */
+export const MAP_NONE = ['Pays non renseigné', 'Sans région', 'Sans appellation'];
+
+/**
+ * Où un vin est rangé sur la carte : [pays, région, appellation], '' pour ce qui manque. Chaque vin n'a qu'une place par niveau.
+ * La région saisie fait foi ; sinon c'est celle de l'appellation. Une sous-région est rangée dans la région qui la contient.
+ */
+export function mapPlace(wine) {
+  const { regionMap, regionCountry, countries } = currentReferentiel();
+  const own = wine.region || (regionMap.has(fold(wine.appellation)) ? wine.appellation : regionFor(wine.appellation));
+  const chain = own ? [own, ...ancestors(own)] : [];
+  const region = chain.at(-1) ?? '';
+  const country = chain.map((r) => regionCountry.get(fold(r))).find(Boolean) ?? wine.country ?? '';
+  return [countries.find((c) => fold(c) === fold(country)) ?? country, regionMap.get(fold(region)) ?? region, wine.appellation ?? ''];
+}
+
+const within = (place, path) => path.every((name, level) => fold(place[level]) === fold(name));
+
+/** Les vins en stock d'un endroit de la carte, triés par appellation puis par nom ; path : [] = monde, ['France'], ['France', 'Loire'], ['France', 'Loire', 'Chinon']. */
+export function winesAt(data, path) {
+  return sortItems(buildItems(data).filter((i) => i.stock > 0 && within(mapPlace(i.wine), path)));
+}
+
+/** Les cases du niveau suivant (pays, régions ou appellations, jamais mélangés) : les plus fournies d'abord, « Sans … » en dernier. Chacune porte ses vins (items). */
+export function mapTiles(data, path) {
+  const tiles = new Map();
+  for (const i of winesAt(data, path)) {
+    const name = mapPlace(i.wine)[path.length];
+    const tile = tiles.get(fold(name)) ?? { name, label: name || MAP_NONE[path.length], bottles: 0, wines: 0, items: [] };
+    tile.bottles += i.stock; tile.wines += 1; tile.items.push(i);
+    tiles.set(fold(name), tile);
+  }
+  return [...tiles.values()].sort((a, b) => !a.name - !b.name || b.bottles - a.bottles || collatorFr.compare(a.label, b.label));
+}
+
+/** La grille de France : une case par région de la grille, même vide. */
 export function regionTiles(data) {
-  const items = buildItems(data).filter((i) => i.stock > 0);
-  return MAP_REGIONS.map((t) => {
-    const here = items.filter((i) => wineIsWithin(i.wine, t.region));
-    return { ...t, bottles: here.reduce((n, i) => n + i.stock, 0), wines: here.length };
-  });
-}
-
-export function winesInRegion(data, region) {
-  return buildItems(data).filter((i) => i.stock > 0 && wineIsWithin(i.wine, region));
-}
-
-/** Régions et pays du référentiel qui ne sont pas sur la grille de France : une case chacun, sous la carte. */
-export function foreignTiles(data) {
-  const onGrid = new Set(MAP_REGIONS.map((t) => fold(t.region)));
-  const items = buildItems(data).filter((i) => i.stock > 0);
-  return REGIONS_REF.filter((r) => !onGrid.has(fold(r))).map((region) => {
-    const here = items.filter((i) => wineIsWithin(i.wine, region));
-    return { region, bottles: here.reduce((n, i) => n + i.stock, 0), wines: here.length };
-  });
-}
-
-/** Bouteilles dont la région n'est ni sur la grille ni dans le référentiel (région libre, ou sans région). */
-export function unmappedBottles(data) {
-  const known = new Set([...MAP_REGIONS.map((t) => t.region), ...REGIONS_REF].map(fold));
-  return buildItems(data).filter((i) => i.stock > 0 && ![...placesOf(i.wine)].some((p) => known.has(p))).reduce((n, i) => n + i.stock, 0);
+  const found = new Map(mapTiles(data, ['France']).map((t) => [fold(t.name), t]));
+  return MAP_REGIONS.map((t) => ({ ...t, name: t.region, label: t.region, bottles: 0, wines: 0, ...found.get(fold(t.region)) }));
 }
 
 const bucketLabel = (id) => VINTAGE_BUCKETS.find((b) => b.id === id).label;
