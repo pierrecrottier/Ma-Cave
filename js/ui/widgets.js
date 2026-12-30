@@ -1,5 +1,5 @@
 // Éléments d'interface partagés par tous les écrans.
-import { h } from './dom.js';
+import { h, fill } from './dom.js';
 import { icon } from './icons.js';
 import { STATUS_LABELS } from '../tasting.js';
 import { typeLabel } from '../query.js';
@@ -49,6 +49,21 @@ export function chipGroup({ options, value, multi = false, onChange = () => {}, 
   }));
   draw();
   return { element: box, get: () => (multi ? [...current] : current), set(v) { current = multi ? new Set(v) : v; draw(); } };
+}
+
+const SIZES = [{ value: '20', label: '20 cl' }, { value: '37.5', label: '37,5 cl' }, { value: '50', label: '50 cl' }, { value: '70', label: '70 cl' }, { value: '75', label: '75 cl' }, { value: '100', label: '100 cl' }, { value: '150', label: '150 cl' }, { value: 'autre', label: 'Autre' }];
+
+/** Contenance en cl : pastilles courantes, ou « Autre » en saisie libre (dans `customBox`, à placer juste après). get() renvoie un nombre, null si vide, NaN si illisible. */
+export function sizeInput(initial) {
+  const preset = SIZES.some((s) => s.value === String(initial)) ? String(initial) : 'autre';
+  const custom = h('input', { type: 'text', inputmode: 'decimal', id: 'e-size', value: preset === 'autre' ? String(initial).replace('.', ',') : '', autocomplete: 'off' });
+  const customBox = h('div', { class: 'field' });
+  const chips = chipGroup({ options: SIZES, value: preset, label: 'Contenance', onChange: () => draw() });
+  function draw() {
+    fill(customBox, ...(chips.get() === 'autre' ? [field('Contenance en cl', custom, 'Saisie libre, par exemple 50 ou 62,5.')] : []));
+  }
+  draw();
+  return { element: chips.element, customBox, get: () => (chips.get() === 'autre' ? parseDecimal(custom.value) : Number(chips.get())) };
 }
 
 /** Choix de fichier : bouton + nom du fichier affiché en entier dessous (le champ natif le coupe). `input` garde l'id et reste lisible par les lecteurs d'écran. */

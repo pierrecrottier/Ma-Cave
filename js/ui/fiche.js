@@ -1,10 +1,11 @@
 // Fiche du vin (C2) : informations, où sont les bouteilles, historique des entrées, dégustations, actions.
-import { h, busy } from './dom.js';
+import { h, fill, busy } from './dom.js';
 import { icon } from './icons.js';
-import { topbar, section, pill, tabs, confirmDialog, guarded, ratingText, footer, emptyState, openSheet, field, parseDecimal } from './widgets.js';
+import { topbar, section, pill, tabs, confirmDialog, guarded, ratingText, footer, emptyState, openSheet, field, parseDecimal, sizeInput, chipGroup, stepper } from './widgets.js';
 import { wineFields, errorList } from './wine-form.js';
+import { placeFields } from './entry.js';
 import { suggestionLists } from '../referentiel.js';
-import { wineStock, wineLocations, lotsOfWine, movementsOfWine, cancelMovement, updateLot, deleteWine, wineDeletionImpact, lastCurrency } from '../cellar.js';
+import { wineStock, wineLocations, lotsOfWine, movementsOfWine, cancelMovement, updateLot, entryPlacements, deleteWine, wineDeletionImpact, lastCurrency } from '../cellar.js';
 import { drinkStatus, tastingsOfWine, averageRating, deleteTasting } from '../tasting.js';
 import { typeLabel } from '../query.js';
 import { categoryOf, vintageText, updateWine } from '../wine.js';
@@ -67,29 +68,66 @@ function editBlock(ctx, w, done) {
   h('section', { class: 'danger-zone stack' }, delErr, h('button', { class: 'btn danger', type: 'button', onClick: remove }, 'Supprimer cette fiche')));
 }
 
-/** Corriger une entrée : date, prix et devise, lieu et date d'achat (ou « offert par »). */
+/** Rangements d'une entrée, modifiables : quantité, cave, casier, rangée. get() renvoie les lignes. */
+function entryPlaces(ctx, lot) {
+  let lines = entryPlacements(ctx.data, lot.id);
+  const box = h('div', { class: 'stack' });
+  const total = h('p', { class: 'placed ok', role: 'status' });
+  const showTotal = () => { total.textContent = lines.length > 1 ? `${count(lines.reduce((n, l) => n + l.qty, 0), 'bouteille')} en tout pour cette entrée` : ''; };
+  const add = h('button', { class: 'btn', type: 'button', onClick: () => { lines.push({ caveId: lines.at(-1).caveId, casier: '', rangee: '', qty: 1, gone: 0 }); draw(); } }, 'Ajouter un casier');
+  function draw() {
+    fill(box, ...lines.map((line, i) => h('fieldset', { class: 'card stack' }, h('legend', { class: 'field-label' }, lines.length > 1 ? `Casier ${i + 1}` : 'Quantité et rangement'),
+      h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Bouteilles entrées'),
+        stepper({ value: line.qty, min: 1, max: 999, label: lines.length > 1 ? `la quantité du casier ${i + 1}` : 'la quantité', onChange: (n) => { line.qty = n; showTotal(); } }).element,
+        line.gone ? h('span', { class: 'field-hint' }, `Au moins ${line.gone} : ${line.gone > 1 ? `${line.gone} bouteilles sont déjà sorties ou transférées` : 'une bouteille est déjà sortie ou transférée'}.`) : null),
+      placeFields(ctx, line, i),
+      lines.length > 1 && !line.gone ? h('button', { class: 'btn small', type: 'button', onClick: () => { lines = lines.filter((l) => l !== line); draw(); } }, 'Retirer ce casier') : null)), total, add);
+    showTotal();
+  }
+  draw();
+  return { element: box, get: () => lines.map(({ id, caveId, casier, rangee, qty }) => ({ id, caveId, casier, rangee, qty })) };
+}
+
+/** Corriger une entrée : tous ses champs, comme à la saisie. */
 function editLot(ctx, lot, done) {
   const errs = h('p', { class: 'error', role: 'alert' });
+  const size = sizeInput(lot.size ?? 75);
+  const placementIds = new Set(ctx.data.placements.filter((p) => p.lotId === lot.id).map((p) => p.id));
+  const moved = ctx.data.movements.some((m) => !m.cancelled && placementIds.has(m.placementId));
+  const places = entryPlaces(ctx, lot);
   const date = h('input', { type: 'date', value: lot.date, required: true });
+  const origin = chipGroup({ options: [{ value: 'achat', label: 'Achat' }, { value: 'offert', label: 'Offert' }], value: lot.origin, label: 'Origine', onChange: () => drawOrigin() });
   const price = h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', value: lot.price != null ? String(lot.price).replace('.', ',') : '' });
   const currency = h('select', { 'aria-label': 'Devise du prix', class: 'currency-select' }, CURRENCIES.map((c) => h('option', { value: c.code }, c.label)));
   currency.value = lot.currency ?? lastCurrency(ctx.data);
+  const priceRow = h('div', { class: 'price-row' }, price, currency);
   const place = h('input', { type: 'text', autocomplete: 'off', value: lot.place ?? '' });
   const boughtOn = h('input', { type: 'date', value: lot.boughtOn ?? '' });
   const offeredBy = h('input', { type: 'text', autocomplete: 'off', value: lot.offeredBy ?? '' });
+  const originBox = h('div', { class: 'stack' });
+  function drawOrigin() {
+    fill(originBox, ...(origin.get() === 'achat'
+      ? [field('Prix unitaire', priceRow), field('Lieu d’achat', place), field('Date d’achat', boughtOn)]
+      : [field('Offert par', offeredBy), field('Prix unitaire (facultatif)', priceRow)]));
+  }
+  drawOrigin();
   return openSheet('Modifier l’entrée', (close) => h('form', { class: 'stack', onSubmit: async (e) => {
     e.preventDefault();
+    const sizeCl = size.get();
+    if (!(sizeCl > 0)) { errs.textContent = 'Indiquez une contenance en cl (par exemple 75).'; return; }
     const amount = parseDecimal(price.value);
     if (price.value.trim() !== '' && amount === null) { errs.textContent = 'Le prix doit être un nombre, par exemple 18,50.'; return; }
     await guarded(errs, async () => {
-      await ctx.update((d) => updateLot(d, lot.id, { date: date.value, price: amount, currency: currency.value, place: place.value, boughtOn: boughtOn.value, offeredBy: offeredBy.value }, ctx.now()));
+      await ctx.update((d) => updateLot(d, lot.id, { size: sizeCl, placements: places.get(), date: date.value, origin: origin.get(), price: amount, currency: currency.value, place: place.value, boughtOn: boughtOn.value, offeredBy: offeredBy.value }, ctx.now()));
       close(true);
     });
   } },
-  h('p', { class: 'muted' }, `${lot.qty} × ${String(lot.size).replace('.', ',')} cl · ${lot.origin === 'offert' ? 'Offert' : 'Achat'} : la quantité et la contenance ne changent pas ici.`),
+  h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Contenance'), size.element,
+    moved ? h('span', { class: 'field-hint' }, 'La contenance change pour toute l’entrée, y compris les bouteilles déjà sorties ou transférées.') : null),
+  size.customBox,
+  places.element,
   field('Date d’entrée', date),
-  field(lot.origin === 'offert' ? 'Prix unitaire (facultatif)' : 'Prix unitaire', h('div', { class: 'price-row' }, price, currency)),
-  ...(lot.origin === 'offert' ? [field('Offert par', offeredBy)] : [field('Lieu d’achat', place), field('Date d’achat', boughtOn)]),
+  h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Origine'), origin.element), originBox,
   errs,
   h('div', { class: 'actions row' }, h('button', { class: 'btn', type: 'button', onClick: () => close(false) }, 'Annuler'), h('button', { class: 'btn primary', type: 'submit' }, 'Enregistrer')))).then((saved) => { if (saved) done(); });
 }

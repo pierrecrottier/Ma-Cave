@@ -4,7 +4,7 @@ import { emptyData, validateData } from '../js/model.js';
 import { newWine, addWine } from '../js/wine.js';
 import {
   addCave, renameCave, deleteCave, addEntry, wineStock, placementStock, caveStock, wineLocations,
-  removeBottles, cancelMovement, transfer, isOffCellar, lotsOfWine, movementsOfWine, MOVEMENT_REASONS, UNSORTED, updateLot,
+  removeBottles, cancelMovement, transfer, isOffCellar, lotsOfWine, movementsOfWine, MOVEMENT_REASONS, UNSORTED, updateLot, entryPlacements,
 } from '../js/cellar.js';
 
 function base() {
@@ -220,7 +220,7 @@ test('casier facultatif : sans casier, les bouteilles vont dans « À ranger »'
   assert.deepEqual(wineLocations(d3, w.id).map((l) => [l.casier, l.qty]), [[UNSORTED, 6]]);
 });
 
-test('modifier une entrée : prix, devise, lieu, dates ; le stock et la contenance ne bougent pas', () => {
+test('modifier une entrée : prix, devise, lieu, dates ; le stock ne bouge pas, ni la contenance si on n’y touche pas', () => {
   const { d, w, cave } = base();
   const d1 = addEntry(d, entry(w, cave), 2);
   const lot = d1.lots[0];
@@ -240,4 +240,84 @@ test('modifier une entrée : prix, devise, lieu, dates ; le stock et la contenan
   const d3 = addEntry(d, entry(w, cave, { origin: 'offert', price: null, place: '', boughtOn: '', offeredBy: 'Camille' }), 2);
   const l3 = updateLot(d3, d3.lots[0].id, { offeredBy: ' Léa ', place: 'ignoré', boughtOn: '2026-01-01' }, 5).lots[0];
   assert.deepEqual([l3.offeredBy, l3.place, l3.boughtOn], ['Léa', '', '']);
+});
+
+test('modifier la contenance d’une entrée : vaut pour toutes ses bouteilles, sans toucher au stock ni aux autres entrées', () => {
+  const { d, w, cave } = base();
+  let d1 = addEntry(addEntry(d, entry(w, cave), 2), entry(w, cave), 3);
+  const [lot, other] = d1.lots;
+  const from = d1.placements.find((p) => p.lotId === lot.id).id;
+  d1 = removeBottles(d1, { placementId: from, qty: 1, reason: 'bu' }, 4);
+  d1 = transfer(d1, { placementId: from, qty: 1, toCaveId: cave, toCasier: 'Z9' }, 4);
+  const d2 = updateLot(d1, lot.id, { size: 150 }, 5);
+  assert.deepEqual(d2.lots[0], { ...lot, size: 150 });
+  assert.deepEqual(d2.lots[1], other);
+  assert.deepEqual([d2.placements, d2.movements], [d1.placements, d1.movements]);
+  assert.deepEqual(wineLocations(d2, w.id), wineLocations(d1, w.id));
+  assert.equal(d1.lots[0].size, 75, 'l’original n’est pas modifié');
+  assert.ok(d2.settings.lastChangeAt >= 5);
+  assert.equal(updateLot(d1, lot.id, { size: 62.5 }, 5).lots[0].size, 62.5);
+  for (const size of [0, -75, NaN, null, '150']) assert.throws(() => updateLot(d1, lot.id, { size }, 5), /contenance/i);
+});
+
+test('modifier les rangements d’une entrée : quantité, casier, ajout, retrait ; jamais moins que ce qui est parti', () => {
+  const { d, w, cave } = base();
+  let d1 = addEntry(d, entry(w, cave, { qty: 6, placements: [{ caveId: cave, casier: 'A1', qty: 6 }] }), 2);
+  const lotId = d1.lots[0].id;
+  const a = d1.placements[0].id;
+  d1 = removeBottles(d1, { placementId: a, qty: 2, reason: 'bu' }, 3);
+  d1 = transfer(d1, { placementId: a, qty: 1, toCaveId: cave, toCasier: 'B2' }, 3);
+  assert.deepEqual(entryPlacements(d1, lotId).map((p) => [p.id, p.qty, p.gone]), [[a, 6, 3]]);
+  const edit = (placements, from = d1) => updateLot(from, lotId, { placements }, 5);
+  const line = (x) => ({ id: a, caveId: cave, casier: 'A1', rangee: '', qty: 6, ...x });
+  const where = (x) => wineLocations(x, w.id).map((l) => [l.casier, l.rangee, l.qty]);
+
+  // Quantité : le stock suit, les mouvements ne changent pas.
+  const more = edit([line({ qty: 8 })]);
+  assert.deepEqual([more.lots[0].qty, wineStock(more, w.id)], [8, 6]);
+  assert.deepEqual(more.movements, d1.movements);
+  assert.equal(wineStock(edit([line({ qty: 3 })]), w.id), 1, 'le minimum est accepté');
+  assert.throws(() => edit([line({ qty: 2 })]), /3 bouteilles en sont déjà parties/);
+  assert.throws(() => edit([line({ qty: 0 })]), /quantité/i);
+
+  // Casier corrigé : seules les bouteilles restantes bougent, pas celles déjà transférées.
+  assert.deepEqual(where(edit([line({ casier: 'C3', rangee: '2' })])), [['B2', '', 1], ['C3', '2', 3]]);
+  assert.deepEqual(where(edit([line({ casier: ' ' })])), [[UNSORTED, '', 3], ['B2', '', 1]].sort((x, y) => x[0].localeCompare(y[0], 'fr', { numeric: true })));
+  assert.throws(() => edit([line({ casier: 'b2' })]), /déjà utilisé/);
+
+  // Ajout d'un casier, y compris là où des bouteilles ont été transférées.
+  assert.deepEqual(where(edit([line({ qty: 5 }), { caveId: cave, casier: 'D4', qty: 2 }])), [['A1', '', 2], ['B2', '', 1], ['D4', '', 2]]);
+  const onB2 = edit([line(), { caveId: cave, casier: 'B2', qty: 2 }]);
+  assert.deepEqual(where(onB2), [['A1', '', 3], ['B2', '', 3]]);
+  assert.equal(onB2.placements.length, 2);
+  assert.throws(() => edit([line(), { caveId: cave, casier: 'a1', qty: 1 }]), /identiques/);
+
+  // Retrait : possible sans mouvement, refusé si des bouteilles en sont parties.
+  const two = edit([line(), { caveId: cave, casier: 'D4', qty: 2 }]);
+  assert.deepEqual(edit([line()], two).placements.map((p) => p.casier).sort(), ['A1', 'B2']);
+  assert.throws(() => edit([{ caveId: cave, casier: 'D4', qty: 9 }]), /déjà parties/);
+
+  // Un mouvement annulé garde son emplacement : la cave reste lisible.
+  let c = addEntry(d, entry(w, cave, { qty: 2, placements: [{ caveId: cave, casier: 'A1', qty: 2 }] }), 2);
+  c = removeBottles(c, { placementId: c.placements[0].id, qty: 1, reason: 'bu' }, 3);
+  c = cancelMovement(c, c.movements[0].id, 4);
+  c = updateLot(c, c.lots[0].id, { placements: [{ caveId: cave, casier: 'E5', qty: 1 }] }, 5);
+  assert.deepEqual([where(c), c.lots[0].qty], [[['E5', '', 1]], 1]);
+  assert.deepEqual(validateData(c), []);
+  // Transfert annulé : on peut corriger le casier vers cet emplacement redevenu vide.
+  const undone = cancelMovement(d1, d1.movements[1].id, 4);
+  assert.deepEqual(where(edit([line({ casier: 'B2' })], undone)), [['B2', '', 4]]);
+  assert.throws(() => edit([line({ caveId: 'inconnue' })]), /cave/i);
+  assert.throws(() => edit([]), /ranger/i);
+});
+
+test('modifier l’origine d’une entrée : achat vers offert et retour', () => {
+  const { d, w, cave } = base();
+  const d1 = addEntry(d, entry(w, cave), 2);
+  const id = d1.lots[0].id;
+  const o = updateLot(d1, id, { origin: 'offert', offeredBy: 'Léa', place: 'ignoré' }, 5);
+  assert.deepEqual([o.lots[0].origin, o.lots[0].offeredBy, o.lots[0].place, o.lots[0].boughtOn, o.lots[0].price], ['offert', 'Léa', '', '', 18.5]);
+  const a = updateLot(o, id, { origin: 'achat', place: 'Caviste' }, 6).lots[0];
+  assert.deepEqual([a.origin, a.offeredBy, a.place], ['achat', '', 'Caviste']);
+  assert.throws(() => updateLot(d1, id, { origin: 'volé' }, 5), /origine/i);
 });

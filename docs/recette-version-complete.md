@@ -1,6 +1,6 @@
-# Recette de la version complète (0.3.23)
+# Recette de la version complète (0.3.24)
 
-À faire sur l'ordinateur avec des données fictives (`node tools/serve.mjs`, puis http://localhost:8080). Pour repartir de zéro : F12, onglet Application, « Effacer les données du site ». La version affichée en bas de l'accueil doit être 0.3.23.
+À faire sur l'ordinateur avec des données fictives (`node tools/serve.mjs`, puis http://localhost:8080). Pour repartir de zéro : F12, onglet Application, « Effacer les données du site ». La version affichée en bas de l'accueil doit être 0.3.24.
 
 Pour tester sur la taille d'un téléphone : F12, puis l'icône « appareil mobile ». Essayer 375 × 667 (iPhone SE) et 360 × 740 (Android).
 
@@ -33,6 +33,10 @@ Pour tester sur la taille d'un téléphone : F12, puis l'icône « appareil mobi
 - [ ] Sortir une bouteille, annuler la sortie ; transférer vers un autre casier ou une autre cave.
 - [ ] Nouvelle notation (bouton de l'accueil) : un vin de la cave (avec sortie d'une bouteille) et un produit hors cave. Modifier et supprimer une note.
 - [ ] **Supprimer une fiche** (Modifier la fiche, tout en bas) : la fenêtre annonce ce qui sera effacé (bouteilles, notes, historique) ; « Annuler » ne change rien ; « Supprimer la fiche » retire le vin de Ma cave.
+
+## Modifications de la version 0.3.24
+
+- [ ] **Corriger tous les champs d'une entrée** : dans l'historique des entrées, « Modifier » propose la contenance, la quantité, la cave, le casier et la rangée (avec ajout ou retrait d'un casier), la date, l'origine (achat ou offert), le prix et la devise, le lieu et la date d'achat ou « offert par ». La contenance vaut pour toute l'entrée. Une quantité plus petite que le nombre de bouteilles déjà sorties ou transférées est refusée avec une explication. Changer le casier ne déplace pas les bouteilles déjà transférées.
 
 ## Modifications de la version 0.3.23
 

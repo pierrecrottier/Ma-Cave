@@ -13,6 +13,8 @@ export const UNSORTED = 'À ranger';
 const fail = (msg) => { throw new Error(msg); };
 const isoDay = (now) => new Date(now).toISOString().slice(0, 10);
 const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+const isSize = (cl) => typeof cl === 'number' && Number.isFinite(cl) && cl > 0;
+const BAD_SIZE = 'La contenance (en cl) doit être un nombre positif.';
 const touch = (data, now) => ({ ...data, settings: touchSettings(data.settings, now) });
 
 // ---------- caves ----------
@@ -87,7 +89,7 @@ export function wineLocations(data, wineId) {
 export function addEntry(data, e, now = Date.now()) {
   if (!data.wines.some((w) => w.id === e.wineId)) fail('Vin introuvable.');
   if (!Number.isInteger(e.qty) || e.qty < 1) fail('La quantité doit être un nombre entier d\u2019au moins 1.');
-  if (!(typeof e.size === 'number' && Number.isFinite(e.size) && e.size > 0)) fail('La contenance (en cl) doit être un nombre positif.');
+  if (!isSize(e.size)) fail(BAD_SIZE);
   if (!ORIGINS.includes(e.origin)) fail('L\u2019origine doit être « achat » ou « offert ».');
   const price = e.price === null || e.price === undefined || e.price === '' ? null : Number(e.price);
   if (price !== null && (!Number.isFinite(price) || price < 0)) fail('Le prix doit être un nombre positif.');
@@ -116,23 +118,81 @@ export function addEntry(data, e, now = Date.now()) {
   return touch({ ...data, lots: [...data.lots, lot], placements: [...data.placements, ...placements] }, now);
 }
 
-/** Corrige les informations d'une entrée (date, prix, devise, lieu et date d'achat, ou « offert par »). La quantité, la contenance et l'origine ne changent pas. */
+/** Rangements d'origine d'une entrée (sans les emplacements créés par un transfert). `gone` : bouteilles qui en sont parties, sorties ou transférées. */
+export function entryPlacements(data, lotId) {
+  return data.placements.filter((p) => p.lotId === lotId && p.qty > 0)
+    .map((p) => ({ ...p, rangee: p.rangee || '', gone: Math.max(0, p.qty - placementStock(data, p.id)) }));
+}
+
+/**
+ * Remplace les rangements d'origine d'une entrée. Une ligne avec `id` corrige ce rangement (ses sorties et transferts le suivent),
+ * une ligne sans `id` en ajoute un ; un rangement absent de la liste est retiré.
+ * Refusé si un emplacement se retrouvait avec moins de bouteilles qu'il n'en est déjà parti.
+ */
+function replacePlacements(data, lotId, lines) {
+  if (!Array.isArray(lines) || lines.length === 0) fail('Indiquez où ranger les bouteilles.');
+  const current = data.placements.filter((p) => p.lotId === lotId);
+  const key = (p) => [p.caveId, p.casier.trim().toLowerCase(), (p.rangee || '').trim().toLowerCase()].join('\u0000');
+  const next = new Map(current.map((p) => [p.id, { ...p, qty: 0 }]));
+  const wanted = lines.map((l) => {
+    if (!data.caves.some((c) => c.id === l.caveId)) fail('Cave introuvable.');
+    if (!Number.isInteger(l.qty) || l.qty < 1) fail('La quantité doit être un nombre entier d\u2019au moins 1.');
+    if (l.id && !next.has(l.id)) fail('Emplacement introuvable.');
+    return { id: l.id, caveId: l.caveId, casier: String(l.casier ?? '').trim() || UNSORTED, rangee: String(l.rangee ?? '').trim(), qty: l.qty };
+  });
+  if (new Set(wanted.map(key)).size !== wanted.length) fail('Deux emplacements sont identiques : regroupez leurs bouteilles sur un seul.');
+  for (const l of wanted.filter((x) => x.id)) next.set(l.id, { ...next.get(l.id), ...l });
+
+  const used = new Set(data.movements.flatMap((m) => [m.placementId, m.toPlacementId]));
+  const kept = [...next.values()].filter((p) => p.qty > 0 || used.has(p.id));
+  for (const { id, ...l } of wanted.filter((x) => !x.id)) {
+    const there = kept.find((p) => p.qty === 0 && key(p) === key(l)); // des bouteilles y ont déjà été transférées : même emplacement
+    if (there) there.qty = l.qty; else kept.push({ id: newId(), lotId, ...l });
+  }
+  // Un emplacement vide dont tous les mouvements sont annulés ne compte pas : il ne sert plus qu'à l'historique.
+  const active = new Set(data.movements.filter((m) => !m.cancelled).flatMap((m) => [m.placementId, m.toPlacementId]));
+  const busy = kept.filter((p) => p.qty > 0 || active.has(p.id));
+  if (new Set(busy.map(key)).size !== busy.length) {
+    fail('Cet emplacement est déjà utilisé par un transfert ou une sortie de cette entrée : choisissez-en un autre, ou utilisez « Transférer ».');
+  }
+
+  const placements = [...data.placements.filter((p) => p.lotId !== lotId), ...kept];
+  const after = { ...data, placements };
+  for (const p of kept) {
+    const left = placementStock(after, p.id);
+    if (left < 0) {
+      const gone = p.qty - left;
+      fail(`Quantité trop petite pour le casier ${p.casier} : ${gone} bouteille${gone > 1 ? 's en sont déjà parties' : ' en est déjà partie'} (sortie ou transfert). Il en faut au moins ${gone}, ou annulez d\u2019abord le mouvement.`);
+    }
+  }
+  return { placements, qty: wanted.reduce((n, l) => n + l.qty, 0) };
+}
+
+/**
+ * Corrige une entrée : contenance, origine, date, prix, devise, lieu et date d'achat (ou « offert par »), et rangements.
+ * La contenance vaut pour toutes ses bouteilles, même sorties ou transférées. La quantité est la somme des rangements.
+ */
 export function updateLot(data, lotId, changes, now = Date.now()) {
   const lot = data.lots.find((l) => l.id === lotId);
   if (!lot) fail('Entrée introuvable.');
   const has = (k) => Object.hasOwn(changes, k);
+  const size = has('size') ? changes.size : lot.size;
+  if (has('size') && !isSize(size)) fail(BAD_SIZE);
   const price = !has('price') ? lot.price : (changes.price === null || changes.price === undefined || changes.price === '' ? null : Number(changes.price));
   if (price !== null && (!Number.isFinite(price) || price < 0)) fail('Le prix doit être un nombre positif.');
   const currency = has('currency') ? changes.currency : (lot.currency ?? DEFAULT_CURRENCY);
   if (!isCurrency(currency)) fail('Devise inconnue : choisissez-en une dans la liste.');
   const text = (k) => (has(k) ? String(changes[k] ?? '').trim() : lot[k]);
-  const purchase = lot.origin === 'achat';
+  const origin = has('origin') ? changes.origin : lot.origin;
+  if (!ORIGINS.includes(origin)) fail('L\u2019origine doit être « achat » ou « offert ».');
+  const { placements, qty } = has('placements') ? replacePlacements(data, lotId, changes.placements) : { placements: data.placements, qty: lot.qty };
+  const purchase = origin === 'achat';
   const next = {
-    ...lot, price, currency, date: has('date') && changes.date ? changes.date : lot.date,
+    ...lot, qty, size, origin, price, currency, date: has('date') && changes.date ? changes.date : lot.date,
     place: purchase ? text('place') : '', boughtOn: purchase ? (has('boughtOn') ? changes.boughtOn || '' : lot.boughtOn) : '',
     offeredBy: purchase ? '' : text('offeredBy'),
   };
-  return touch({ ...data, lots: data.lots.map((l) => (l.id === lotId ? next : l)) }, now);
+  return touch({ ...data, placements, lots: data.lots.map((l) => (l.id === lotId ? next : l)) }, now);
 }
 
 // ---------- sorties, transferts, annulation ----------
